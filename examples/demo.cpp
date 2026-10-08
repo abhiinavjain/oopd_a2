@@ -22,25 +22,38 @@ int main() {
                                         Money::of(400), "https://licensing.example/matlab",
                                         LicenseModel::Perpetual);
     
-        catalog.emplace<Journal>("J001", "ACM Computing Surveys",
-                             "0360-0300", 4, "ACM", 2026,
-                             Money::of(500), 2);
+    catalog.emplace<Journal>("J001", "ACM Computing Surveys",
+                            "0360-0300", 4, "ACM", 2026,
+                            Money::of(500), 2);
+
+    catalog.emplace<EBook>("E001", "Modern C++",
+                        std::vector<std::string>{"Author A", "Author B"},
+                        "978-1234567890",
+                        FileFormat::EPUB,
+                        true,
+                        "Tech Publisher",
+                        2026,
+                        Money::of(100),
+                        "https://example.com/ebook",
+                        LicenseModel::AnnualSubscription,
+                        Money::of(50));
 
     std::cout << "=== Catalog ===\n";
     for (const Resource* r : catalog.all()) std::cout << r->summary() << "\n";
 
     std::cout << "\n=== Details of R001 ===\n" << catalog.get("R001");
+    std::cout << "\n=== Details of E001 ===\n" << catalog.get("E001");
 
     Budget budget(Money::of(20000));
     budget.setQuota(ResourceCategory::Book, {10, Money::of(8000)});
     budget.setQuota(ResourceCategory::ElectronicResource, {40, Money::of(12000)});
-
+    budget.setQuota(ResourceCategory::EBook, {20, Money::of(5000)});
     AcquisitionManager acq(catalog, budget);
 
     std::cout << "\n=== Quotes ===\n";
     std::cout << "5 copies of B002  = " << acq.quote("B002", 5) << "\n";
     std::cout << "20 seats of R001  = " << acq.quote("R001", 20) << "  (incl. platform fee)\n";
-
+    std::cout << "5 seats of E001  = " << acq.quote("E001", 5) << "  (incl. platform fee)\n";
     acq.processBatch({
         {"B001", 4},   // 1800  ok
         {"B002", 5},   // 6000  ok  -> book spend 7800

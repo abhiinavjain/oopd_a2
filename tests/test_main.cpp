@@ -103,6 +103,40 @@ static void testResourcesAndCost() {
     CHECK(journalOs.str().find("issn: 0360-0300") != std::string::npos);
     CHECK(journalOs.str().find("issues per year: 4") != std::string::npos);
     CHECK(journalOs.str().find("subscription years: 2") != std::string::npos);
+    EBook ebook("E1",
+            "Modern C++",
+            {"Author A", "Author B"},
+            "978-1234567890",
+            FileFormat::EPUB,
+            true,
+            "Tech Publisher",
+            2026,
+            Money::of(100),
+            "https://example.com/ebook",
+            LicenseModel::AnnualSubscription,
+            Money::of(50));
+
+    CHECK(ebook.category() == ResourceCategory::EBook);
+    CHECK(ebook.isDigital());
+    CHECK(ebook.authors().size() == 2);
+    CHECK(ebook.authors()[0] == "Author A");
+    CHECK(ebook.isbn() == "978-1234567890");
+    CHECK(ebook.format() == FileFormat::EPUB);
+    CHECK(ebook.drmProtected());
+
+    // Pricing is inherited unchanged from ElectronicResource.
+    CHECK(ebook.costFor(5) == Money::of(550));
+    CHECK_THROWS(ebook.costFor(0), std::invalid_argument);
+
+    std::ostringstream ebookOs;
+    ebookOs << ebook;
+
+    CHECK(ebookOs.str().find("access url: https://example.com/ebook") != std::string::npos);
+    CHECK(ebookOs.str().find("platform fee: 50.00") != std::string::npos);
+    CHECK(ebookOs.str().find("authors: Author A and Author B") != std::string::npos);
+    CHECK(ebookOs.str().find("isbn: 978-1234567890") != std::string::npos);
+    CHECK(ebookOs.str().find("format: EPUB") != std::string::npos);
+    CHECK(ebookOs.str().find("drm protected: yes") != std::string::npos);
 }
 
 static void testCatalog() {
