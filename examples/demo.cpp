@@ -37,12 +37,33 @@ int main() {
                         "https://example.com/ebook",
                         LicenseModel::AnnualSubscription,
                         Money::of(50));
+    catalog.emplace<AudioBook>(
+    "A001",
+    "The Alchemist",
+    "John Smith",
+    240,
+    "Audio Publisher",
+    2026,
+    Money::of(80),
+    "https://example.com/audiobook",
+    LicenseModel::AnnualSubscription,
+    Money::of(20));
 
-    std::cout << "=== Catalog ===\n";
+    catalog.emplace<Thesis>(
+        "T001",
+        "Distributed Systems Research",
+        "IIIT Delhi",
+        "M.Tech",
+        "Dr. ABC",
+        "IIIT Delhi",
+        2026);
+        std::cout << "=== Catalog ===\n";
     for (const Resource* r : catalog.all()) std::cout << r->summary() << "\n";
 
     std::cout << "\n=== Details of R001 ===\n" << catalog.get("R001");
     std::cout << "\n=== Details of E001 ===\n" << catalog.get("E001");
+    std::cout << "\n=== Details of A001 ===\n" << catalog.get("A001");
+    std::cout << "\n=== Details of T001 ===\n" << catalog.get("T001");
 
     Budget budget(Money::of(20000));
     budget.setQuota(ResourceCategory::Book, {10, Money::of(8000)});
@@ -54,6 +75,8 @@ int main() {
     std::cout << "5 copies of B002  = " << acq.quote("B002", 5) << "\n";
     std::cout << "20 seats of R001  = " << acq.quote("R001", 20) << "  (incl. platform fee)\n";
     std::cout << "5 seats of E001  = " << acq.quote("E001", 5) << "  (incl. platform fee)\n";
+    std::cout << "5 seats of A001    = " << acq.quote("A001", 5) << "  (incl. platform fee)\n";
+    std::cout << "5 copies of T001   = " << acq.quote("T001", 5) << "\n";
     acq.processBatch({
         {"B001", 4},   // 1800  ok
         {"B002", 5},   // 6000  ok  -> book spend 7800

@@ -137,6 +137,58 @@ static void testResourcesAndCost() {
     CHECK(ebookOs.str().find("isbn: 978-1234567890") != std::string::npos);
     CHECK(ebookOs.str().find("format: EPUB") != std::string::npos);
     CHECK(ebookOs.str().find("drm protected: yes") != std::string::npos);
+    AudioBook audiobook(
+    "A1",
+    "The Great Gatsby",
+    "John Smith",
+    180,
+    "Audio Publisher",
+    2026,
+    Money::of(80),
+    "https://example.com/audiobook",
+    LicenseModel::AnnualSubscription,
+    Money::of(20));
+
+    CHECK(audiobook.category() == ResourceCategory::AudioBook);
+    CHECK(audiobook.isDigital());
+    CHECK(audiobook.narrator() == "John Smith");
+    CHECK(audiobook.durationMinutes() == 180);
+    CHECK(audiobook.costFor(5) == Money::of(420));
+    CHECK_THROWS(audiobook.costFor(0), std::invalid_argument);
+
+    std::ostringstream audiobookOs;
+    audiobookOs << audiobook;
+    CHECK(audiobookOs.str().find(
+            "access url: https://example.com/audiobook") != std::string::npos);
+    CHECK(audiobookOs.str().find("platform fee: 20.00") != std::string::npos);
+    CHECK(audiobookOs.str().find("narrator: John Smith") != std::string::npos);
+    CHECK(audiobookOs.str().find("duration (minutes): 180") != std::string::npos);
+
+
+    Thesis thesis(
+        "T1",
+        "Distributed Systems Research",
+        "IIIT Delhi",
+        "M.Tech",
+        "Dr. ABC",
+        "IIIT Delhi",
+        2026);
+
+    CHECK(thesis.category() == ResourceCategory::Thesis);
+    CHECK(!thesis.isDigital());
+    CHECK(thesis.university() == "IIIT Delhi");
+    CHECK(thesis.degree() == "M.Tech");
+    CHECK(thesis.supervisor() == "Dr. ABC");
+    CHECK(thesis.unitPrice() == Money::of(0));
+    CHECK(thesis.costFor(1) == Money::of(0));
+    CHECK(thesis.costFor(5) == Money::of(0));
+    CHECK_THROWS(thesis.costFor(0), std::invalid_argument);
+
+    std::ostringstream thesisOs;
+    thesisOs << thesis;
+    CHECK(thesisOs.str().find("university: IIIT Delhi") != std::string::npos);
+    CHECK(thesisOs.str().find("degree: M.Tech") != std::string::npos);
+    CHECK(thesisOs.str().find("supervisor: Dr. ABC") != std::string::npos);
 }
 
 static void testCatalog() {
