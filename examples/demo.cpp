@@ -21,7 +21,7 @@ int main() {
     catalog.emplace<ElectronicResource>("R002", "MATLAB Campus Licence", "MathWorks", 2026,
                                         Money::of(400), "https://licensing.example/matlab",
                                         LicenseModel::Perpetual);
-    
+
     catalog.emplace<Journal>("J001", "ACM Computing Surveys",
                             "0360-0300", 4, "ACM", 2026,
                             Money::of(500), 2);
@@ -57,8 +57,27 @@ int main() {
         "Dr. ABC",
         "IIIT Delhi",
         2026);
-        std::cout << "=== Catalog ===\n";
+
     for (const Resource* r : catalog.all()) std::cout << r->summary() << "\n";
+
+    catalog.emplace<Book>(
+    "B003",
+    "Design Patterns",
+    std::vector<std::string>{
+        "Erich Gamma",
+        "Richard Helm",
+        "Ralph Johnson",
+        "John Vlissides"
+    },
+    "ISBN-DP",
+    "Addison-Wesley",
+    1994,
+    Money::of(1000),
+    1,
+    Binding::Hardcover);
+std::cout << "=== Catalog ===\n";
+for (const Resource* r : catalog.all())
+    std::cout << r->summary() << "\n";
 
     std::cout << "\n=== Details of R001 ===\n" << catalog.get("R001");
     std::cout << "\n=== Details of E001 ===\n" << catalog.get("E001");
@@ -77,16 +96,17 @@ int main() {
     std::cout << "5 seats of E001  = " << acq.quote("E001", 5) << "  (incl. platform fee)\n";
     std::cout << "5 seats of A001    = " << acq.quote("A001", 5) << "  (incl. platform fee)\n";
     std::cout << "5 copies of T001   = " << acq.quote("T001", 5) << "\n";
+    std::cout << "5 copies of B003  = " << acq.quote("B003", 5)<< "  (hardcover +20%)\n";
     acq.processBatch({
-        {"B001", 4},   // 1800  ok
-        {"B002", 5},   // 6000  ok  -> book spend 7800
-        {"B001", 1},   // 450   rejected: book spend quota (200 left)
-        {"R001", 20},  // 5000  ok
-        {"R002", 25},  // 10000 rejected: e-resource unit quota (20 seats left)
-        {"R002", 15},  // 6000  ok  -> e-resource spend 11000
-        {"R002", 5},   // 2000  rejected: e-resource spend quota (1000 left)
-        {"X999", 1},   // rejected: unknown id
-    });
+    {"B001", 4},   // 1800  ok
+    {"B002", 4},   // 5760  ok -> book spend 7560
+    {"B001", 1},   // 450   rejected: book spend quota (440 left)
+    {"R001", 20},  // 5000  ok
+    {"R002", 25},  // 10000 rejected: e-resource unit quota (20 seats left)
+    {"R002", 15},  // 6000  ok -> e-resource spend 11000
+    {"R002", 5},   // 2000  rejected: e-resource spend quota (1000 left)
+    {"X999", 1},   // rejected: unknown id
+});
 
     std::cout << "\n=== Acquisition report ===\n";
     acq.printReport(std::cout);
@@ -95,10 +115,9 @@ int main() {
     budget.print(std::cout);
 
     std::cout << "\n=== Holdings ===\n";
+    std::cout << "=== Catalog ===\n";
     for (const Resource* r : catalog.all())
-        std::cout << "  " << r->id() << ": " << catalog.holdings(r->id())
-                  << (r->isDigital() ? " seats" : " copies") << "\n";
-
+        std::cout << r->summary() << "\n";
     // Direct purchase: errors are reported with exceptions
     std::cout << "\n=== Direct purchase that breaks a quota ===\n";
     try {

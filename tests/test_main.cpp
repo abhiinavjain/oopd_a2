@@ -51,6 +51,40 @@ static void testResourcesAndCost() {
     CHECK(b.costFor(3) == Money::of(300));
     CHECK_THROWS(b.costFor(0), std::invalid_argument);
     CHECK(joinAuthors(b.authors()) == "A, B and C");
+        // Q4: Hardcover books cost 20% more than their listed unit price.
+    Book hardcover(
+        "BH1",
+        "Hardcover Test",
+        {"Author"},
+        "ISBN-HC",
+        "Publisher",
+        2026,
+        Money::of(1000),
+        1,
+        Binding::Hardcover);
+
+    Book paperback(
+        "BP1",
+        "Paperback Test",
+        {"Author"},
+        "ISBN-PB",
+        "Publisher",
+        2026,
+        Money::of(1000),
+        1,
+        Binding::Paperback);
+
+    CHECK(hardcover.binding() == Binding::Hardcover);
+    CHECK(paperback.binding() == Binding::Paperback);
+
+    CHECK(hardcover.costFor(1) == Money::of(1200));
+    CHECK(hardcover.costFor(5) == Money::of(6000));
+
+    CHECK(paperback.costFor(1) == Money::of(1000));
+    CHECK(paperback.costFor(5) == Money::of(5000));
+
+    CHECK_THROWS(hardcover.costFor(0), std::invalid_argument);
+    CHECK_THROWS(hardcover.costFor(-1), std::invalid_argument);
 
     ElectronicResource e("R1", "DB", "P", 2026, Money::of(10), "url",
                          LicenseModel::AnnualSubscription, Money::of(100));
