@@ -21,6 +21,10 @@ int main() {
     catalog.emplace<ElectronicResource>("R002", "MATLAB Campus Licence", "MathWorks", 2026,
                                         Money::of(400), "https://licensing.example/matlab",
                                         LicenseModel::Perpetual);
+    
+        catalog.emplace<Journal>("J001", "ACM Computing Surveys",
+                             "0360-0300", 4, "ACM", 2026,
+                             Money::of(500), 2);
 
     std::cout << "=== Catalog ===\n";
     for (const Resource* r : catalog.all()) std::cout << r->summary() << "\n";

@@ -69,6 +69,40 @@ static void testResourcesAndCost() {
     CHECK_THROWS(Book("", "T", {}, "", "", 2000, Money::of(1)), std::invalid_argument);
     CHECK_THROWS(Book("B", "T", {}, "", "", 2000, Money::fromMinor(-1)),
                  std::invalid_argument);
+
+        Journal j("J1",
+              "ACM Computing Surveys",
+              "0360-0300",
+              4,
+              "ACM",
+              2026,
+              Money::of(500),
+              2);
+
+    CHECK(j.category() == ResourceCategory::Journal);
+    CHECK(!j.isDigital());
+    CHECK(j.issn() == "0360-0300");
+    CHECK(j.issuesPerYear() == 4);
+    CHECK(j.subscriptionYears() == 2);
+    CHECK(j.costFor(3) == Money::of(3000));
+    CHECK_THROWS(j.costFor(0), std::invalid_argument);
+
+    CHECK_THROWS(
+        Journal("J2",
+                "Invalid Journal",
+                "1234-5678",
+                12,
+                "Publisher",
+                2026,
+                Money::of(100),
+                0),
+        std::invalid_argument);
+
+    std::ostringstream journalOs;
+    journalOs << j;
+    CHECK(journalOs.str().find("issn: 0360-0300") != std::string::npos);
+    CHECK(journalOs.str().find("issues per year: 4") != std::string::npos);
+    CHECK(journalOs.str().find("subscription years: 2") != std::string::npos);
 }
 
 static void testCatalog() {
