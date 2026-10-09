@@ -426,7 +426,74 @@ static void testTaxes() {
     CHECK(quotaBudget.spent() == Money::of(0));
 }
 
+static void testDistinctTitleLimits() {
+    Catalog c;
 
+    c.emplace<Book>("B1", "Clean Code",
+                    std::vector<std::string>{"Author"}, "ISBN1",
+                    "Publisher", 2020, Money::of(100));
+
+    c.emplace<Book>("B2", "Design Patterns",
+                    std::vector<std::string>{"Author"}, "ISBN2",
+                    "Publisher", 2021, Money::of(100));
+
+    c.emplace<Book>("B3", "Effective C++",
+                    std::vector<std::string>{"Author"}, "ISBN3",
+                    "Publisher", 2022, Money::of(100));
+
+    Budget b(Money::of(2000));
+    b.setTitleLimit(ResourceCategory::Book, 2);
+
+    AcquisitionManager acq(c, b);
+
+    std::string reason;
+
+    // Initially, no titles have been purchased.
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 0);
+
+    // First title is accepted.
+    CHECK(acq.canPurchase("B1", 2, &reason));
+    acq.purchase("B1", 2);
+
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 1);
+
+    // Repeated purchases of the same ID do not consume another title slot.
+    CHECK(acq.canPurchase("B1", 1, &reason));
+    acq.purchase("B1", 1);
+
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 1);
+
+    // A second distinct title is accepted.
+    CHECK(acq.canPurchase("B2", 1, &reason));
+    acq.purchase("B2", 1);
+
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 2);
+
+    // A third distinct title is rejected.
+    CHECK(!acq.canPurchase("B3", 1, &reason));
+    CHECK(reason.find("distinct-title limit exceeded") !=
+          std::string::npos);
+
+    CHECK_THROWS(acq.purchase("B3", 1), QuotaExceededError);
+
+    // Rejected purchases do not consume a title slot.
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 2);
+
+    // Removing the limit allows another distinct title.
+    b.removeTitleLimit(ResourceCategory::Book);
+
+    CHECK(!b.titleLimitFor(ResourceCategory::Book).has_value());
+    CHECK(acq.canPurchase("B3", 1, &reason));
+
+    acq.purchase("B3", 1);
+
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 3);
+
+    // A negative title limit is invalid.
+    CHECK_THROWS(
+        b.setTitleLimit(ResourceCategory::Book, -1),
+        std::invalid_argument);
+}
 
 int main() {
     testMoney();
@@ -435,6 +502,7 @@ int main() {
     testBudget();
     testAcquisition();
     testTaxes();
+    testDistinctTitleLimits();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

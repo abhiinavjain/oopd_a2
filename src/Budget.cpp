@@ -41,6 +41,39 @@ Usage Budget::usageFor(ResourceCategory c) const {
     return it == usage_.end() ? Usage{} : it->second;
 }
 
+void Budget::setTitleLimit(ResourceCategory c, int maxTitles) {
+    if (maxTitles < 0) {
+        throw std::invalid_argument(
+            "title limit must not be negative");
+    }
+
+    titleLimits_[c] = maxTitles;
+}
+
+void Budget::removeTitleLimit(ResourceCategory c) {
+    titleLimits_.erase(c);
+}
+
+std::optional<int> Budget::titleLimitFor(ResourceCategory c) const {
+    auto it = titleLimits_.find(c);
+
+    if (it == titleLimits_.end()) {
+        return std::nullopt;
+    }
+
+    return it->second;
+}
+
+std::size_t Budget::distinctTitlesFor(ResourceCategory c) const {
+    auto it = titleUsage_.find(c);
+
+    if (it == titleUsage_.end()) {
+        return 0;
+    }
+
+    return it->second.resourceIds.size();
+}
+
 std::optional<int> Budget::unitsRemaining(ResourceCategory c) const {
     auto q = quotaFor(c);
     if (!q) return std::nullopt;
@@ -82,24 +115,61 @@ Budget::Failure Budget::evaluate(ResourceCategory c, int units, Money cost,
     return Failure::None;
 }
 
-std::string Budget::check(ResourceCategory c, int units, Money cost) const {
+std::string Budget::check(ResourceCategory c, int units, Money cost,
+                          const std::string& resourceId) const {
     std::string why;
-    evaluate(c, units, cost, why);
+
+    if (evaluate(c, units, cost, why) != Failure::None) {
+        return why;
+    }
+
+    auto limit = titleLimitFor(c);
+
+    if (limit && titleUsage_.find(c) != titleUsage_.end()) {
+        const auto& ids = titleUsage_.at(c).resourceIds;
+
+        if (ids.find(resourceId) == ids.end() &&
+            ids.size() >= static_cast<std::size_t>(*limit)) {
+            why = std::string(categoryName(c)) +
+                  " distinct-title limit exceeded: maximum " +
+                  std::to_string(*limit) + " titles";
+        }
+    } else if (limit && *limit == 0) {
+        why = std::string(categoryName(c)) +
+              " distinct-title limit exceeded: maximum 0 titles";
+    }
+
     return why;
 }
 
-void Budget::commit(ResourceCategory c, int units, Money cost) {
-    std::string why;
-    switch (evaluate(c, units, cost, why)) {
-        case Failure::None: break;
-        case Failure::BadInput: throw std::invalid_argument(why);
-        case Failure::Quota: throw QuotaExceededError(why);
-        case Failure::Overall: throw BudgetExceededError(why);
+void Budget::commit(ResourceCategory c, int units, Money cost,
+                    const std::string& resourceId) {
+    const std::string why = check(c, units, cost, resourceId);
+
+    if (!why.empty()) {
+        if (why.find("distinct-title limit exceeded") != std::string::npos) {
+            throw QuotaExceededError(why);
+        }
+
+        std::string evaluationReason;
+        switch (evaluate(c, units, cost, evaluationReason)) {
+            case Failure::BadInput:
+                throw std::invalid_argument(evaluationReason);
+            case Failure::Quota:
+                throw QuotaExceededError(evaluationReason);
+            case Failure::Overall:
+                throw BudgetExceededError(evaluationReason);
+            case Failure::None:
+                break;
+        }
     }
+
     Usage& u = usage_[c];
     u.units += units;
     u.spent += cost;
     spent_ += cost;
+
+    titleUsage_[c].resourceIds.insert(resourceId);
 }
 
 void Budget::print(std::ostream& os) const {

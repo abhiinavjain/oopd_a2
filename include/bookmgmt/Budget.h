@@ -8,6 +8,8 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <set>
+
 
 #include "bookmgmt/Money.h"
 #include "bookmgmt/Resource.h"
@@ -24,6 +26,11 @@ struct Usage {
     Money spent;
 };
 
+struct TitleUsage {
+    std::set<std::string> resourceIds;
+};
+
+
 class Budget {
 public:
     explicit Budget(Money total);
@@ -37,17 +44,23 @@ public:
     std::optional<Quota> quotaFor(ResourceCategory c) const;
     Usage usageFor(ResourceCategory c) const;
 
+    void setTitleLimit(ResourceCategory c, int maxTitles);
+    void removeTitleLimit(ResourceCategory c);
+    std::optional<int> titleLimitFor(ResourceCategory c) const;
+    std::size_t distinctTitlesFor(ResourceCategory c) const;
+
     // Remaining allowance in a category; nullopt means "no quota set".
     std::optional<int> unitsRemaining(ResourceCategory c) const;
     std::optional<Money> spendRemaining(ResourceCategory c) const;
 
     // Returns an empty string if the purchase fits, otherwise the reason it
     // does not. Does not change state.
-    std::string check(ResourceCategory c, int units, Money cost) const;
+    std::string check(ResourceCategory c, int units, Money cost,
+                  const std::string& resourceId = "") const;
 
     // Records a purchase. Throws QuotaExceededError / BudgetExceededError
     // (and changes nothing) if it would not fit.
-    void commit(ResourceCategory c, int units, Money cost);
+    void commit(ResourceCategory c, int units, Money cost, const std::string& resourceId = "");
 
     void print(std::ostream& os) const;
 
@@ -59,6 +72,8 @@ private:
     Money spent_;
     std::map<ResourceCategory, Quota> quotas_;
     std::map<ResourceCategory, Usage> usage_;
+    std::map<ResourceCategory, int> titleLimits_;
+    std::map<ResourceCategory, TitleUsage> titleUsage_;
 };
 
 }  // namespace bookmgmt

@@ -64,7 +64,7 @@ bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
             const Money tax = taxFor(id, quantity);
             const Money totalCost = preTaxCost + tax;
 
-            why = budget_.check(resource->category(), quantity, totalCost);
+            why = budget_.check(resource->category(), quantity, totalCost, id);
         }
     } else {
         why = "resource not found: " + id;
@@ -104,7 +104,7 @@ const PurchaseRecord& AcquisitionManager::purchase(const std::string& id,
     const Money tax = taxFor(id, quantity);
     const Money totalCost = preTaxCost + tax;
 
-    budget_.commit(resource.category(), quantity, totalCost);
+    budget_.commit(resource.category(), quantity, totalCost, id);
     catalog_.addHoldings(id, quantity);
 
     return record(&resource, id, quantity, preTaxCost, tax, totalCost, true, {});
@@ -133,7 +133,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             totalCost = preTaxCost + tax;
 
             reason = budget_.check(resource->category(), request.quantity,
-                                   totalCost);
+                       totalCost, request.resourceId);
         }
 
         if (reason.empty()) {
