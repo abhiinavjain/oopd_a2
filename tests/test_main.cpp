@@ -85,11 +85,27 @@ static void testResourcesAndCost() {
 
     CHECK_THROWS(hardcover.costFor(0), std::invalid_argument);
     CHECK_THROWS(hardcover.costFor(-1), std::invalid_argument);
+    // Q5: Print resources get 10% off when buying 10 or more copies.
+
+    // Paperback: no discount below 10 copies.
+    CHECK(paperback.costFor(9) == Money::of(9000));
+    CHECK(paperback.costFor(10) == Money::of(9000));
+    CHECK(paperback.costFor(11) == Money::of(9900));
+
+    // Hardcover: apply the 20% surcharge before the 10% discount.
+    CHECK(hardcover.costFor(9) == Money::of(10800));
+    CHECK(hardcover.costFor(10) == Money::of(10800));
+    CHECK(hardcover.costFor(11) == Money::of(11880));
 
     ElectronicResource e("R1", "DB", "P", 2026, Money::of(10), "url",
                          LicenseModel::AnnualSubscription, Money::of(100));
     CHECK(e.isDigital());
     CHECK(e.costFor(5) == Money::of(150));
+        // Q5: First 50 seats cost full price; additional seats cost half price.
+    CHECK(e.costFor(49) == Money::of(590));
+    CHECK(e.costFor(50) == Money::of(600));
+    CHECK(e.costFor(51) == Money::of(605));
+    CHECK(e.costFor(60) == Money::of(650));
 
     CHECK(e.category() == ResourceCategory::ElectronicResource);
 
@@ -119,6 +135,10 @@ static void testResourcesAndCost() {
     CHECK(j.issuesPerYear() == 4);
     CHECK(j.subscriptionYears() == 2);
     CHECK(j.costFor(3) == Money::of(3000));
+        // Q5: Journal bulk discount applies to the total subscription cost.
+    CHECK(j.costFor(9) == Money::of(9000));
+    CHECK(j.costFor(10) == Money::of(9000));
+    CHECK(j.costFor(11) == Money::of(9900));
     CHECK_THROWS(j.costFor(0), std::invalid_argument);
 
     CHECK_THROWS(
@@ -160,6 +180,9 @@ static void testResourcesAndCost() {
 
     // Pricing is inherited unchanged from ElectronicResource.
     CHECK(ebook.costFor(5) == Money::of(550));
+        // Q5: EBook inherits the electronic seat-pricing rule.
+    CHECK(ebook.costFor(50) == Money::of(5050));
+    CHECK(ebook.costFor(51) == Money::of(5100));
     CHECK_THROWS(ebook.costFor(0), std::invalid_argument);
 
     std::ostringstream ebookOs;
@@ -188,6 +211,9 @@ static void testResourcesAndCost() {
     CHECK(audiobook.narrator() == "John Smith");
     CHECK(audiobook.durationMinutes() == 180);
     CHECK(audiobook.costFor(5) == Money::of(420));
+        // Q5: AudioBook also inherits the electronic seat-pricing rule.
+    CHECK(audiobook.costFor(50) == Money::of(4020));
+    CHECK(audiobook.costFor(51) == Money::of(4060));
     CHECK_THROWS(audiobook.costFor(0), std::invalid_argument);
 
     std::ostringstream audiobookOs;

@@ -30,7 +30,15 @@ Journal::Journal(std::string id,
 
 Money Journal::costFor(int copies) const {
     requirePositive(copies);
-    return unitPrice() * copies * subscriptionYears_;
+
+    Money total = unitPrice() * copies * subscriptionYears_;
+
+    // Q5: Print purchases of 10 or more copies get a 10% discount.
+    if (copies >= 10) {
+        total = Money::fromMinor(total.minorUnits() * 90 / 100);
+    }
+
+    return total;
 }
 
 void Journal::printDetails(std::ostream& os) const {

@@ -28,14 +28,19 @@ Book::Book(std::string id, std::string title, std::vector<std::string> authors,
 Money Book::costFor(int quantity) const {
     requirePositive(quantity);
 
-    Money baseCost = unitPrice() * quantity;
+    Money total = unitPrice() * quantity;
 
+    // Q4: Hardcover books cost 20% more.
     if (binding_ == Binding::Hardcover) {
-        const auto minor = baseCost.minorUnits();
-        return Money::fromMinor(minor * 120 / 100);
+        total = Money::fromMinor(total.minorUnits() * 120 / 100);
     }
 
-    return baseCost;
+    // Q5: Print purchases of 10 or more copies get a 10% discount.
+    if (quantity >= 10) {
+        total = Money::fromMinor(total.minorUnits() * 90 / 100);
+    }
+
+    return total;
 }
 
 void Book::printDetails(std::ostream& os) const {

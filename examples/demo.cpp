@@ -75,9 +75,10 @@ int main() {
     Money::of(1000),
     1,
     Binding::Hardcover);
-std::cout << "=== Catalog ===\n";
-for (const Resource* r : catalog.all())
-    std::cout << r->summary() << "\n";
+    std::cout << "=== Catalog ===\n";
+    for (const Resource* r : catalog.all()){
+        std::cout << r->summary() << "\n";
+    }
 
     std::cout << "\n=== Details of R001 ===\n" << catalog.get("R001");
     std::cout << "\n=== Details of E001 ===\n" << catalog.get("E001");
@@ -115,9 +116,7 @@ for (const Resource* r : catalog.all())
     budget.print(std::cout);
 
     std::cout << "\n=== Holdings ===\n";
-    std::cout << "=== Catalog ===\n";
-    for (const Resource* r : catalog.all())
-        std::cout << r->summary() << "\n";
+
     // Direct purchase: errors are reported with exceptions
     std::cout << "\n=== Direct purchase that breaks a quota ===\n";
     try {
