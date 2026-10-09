@@ -22,14 +22,27 @@ struct PurchaseRecord {
     std::string title;
     ResourceCategory category;
     int quantity;
-    Money cost;
+
+    Money preTaxCost;
+    Money tax;
+    Money cost;  // Final cost, including tax.
+
     bool approved;
-    std::string reason;  // why it was rejected; empty if approved
+    std::string reason;
+};
+struct TaxRates {
+    double printPercent = 0.0;
+    double electronicPercent = 0.0;
 };
 
 class AcquisitionManager {
 public:
-    AcquisitionManager(Catalog& catalog, Budget& budget);
+    AcquisitionManager(Catalog& catalog, Budget& budget, TaxRates taxRates = {});
+    void setTaxRates(TaxRates taxRates);
+    TaxRates taxRates() const { return taxRates_; }
+
+    Money taxFor(const std::string& id, int quantity) const;
+    Money quoteAfterTax(const std::string& id, int quantity) const;
 
     // Price of a request without buying anything. Throws NotFoundError.
     Money quote(const std::string& id, int quantity) const;
@@ -54,13 +67,16 @@ public:
     void printReport(std::ostream& os) const;
 
 private:
-    PurchaseRecord& record(const Resource* r, const std::string& id, int qty,
-                           Money cost, bool approved, std::string reason);
+    PurchaseRecord& record(const Resource* resource, const std::string& id, int quantity, Money preTaxCost, Money tax,
+                  Money totalCost, bool approved, std::string reason);
 
     Catalog& catalog_;
     Budget& budget_;
+    TaxRates taxRates_;
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;
 };
+
+
 
 }  // namespace bookmgmt

@@ -343,12 +343,98 @@ static void testAcquisition() {
     CHECK(acq.history().size() == 6);
 }
 
+
+static void testTaxes() {
+    Catalog c;
+
+    c.emplace<Book>("B1", "Tax Test Book",
+                    std::vector<std::string>{"Author"}, "ISBN", "Publisher",
+                    2026, Money::of(100));
+
+    c.emplace<ElectronicResource>(
+        "R1", "Tax Test Database", "Publisher", 2026, Money::of(10),
+        "https://example.com",
+        LicenseModel::AnnualSubscription, Money::of(50));
+
+    Budget b(Money::of(1000));
+    AcquisitionManager acq(c, b, TaxRates{10.0, 20.0});
+
+    // Q6: Quotes before tax remain unchanged.
+    CHECK(acq.quote("B1", 2) == Money::of(200));
+    CHECK(acq.quote("R1", 5) == Money::of(100));
+
+    // Q6: Tax-inclusive quotes.
+    CHECK(acq.taxFor("B1", 2) == Money::of(20));
+    CHECK(acq.quoteAfterTax("B1", 2) == Money::of(220));
+
+    CHECK(acq.taxFor("R1", 5) == Money::of(20));
+    CHECK(acq.quoteAfterTax("R1", 5) == Money::of(120));
+
+    // Q6: Purchase records preserve all three amounts.
+    const auto& bookRecord = acq.purchase("B1", 2);
+    CHECK(bookRecord.preTaxCost == Money::of(200));
+    CHECK(bookRecord.tax == Money::of(20));
+    CHECK(bookRecord.cost == Money::of(220));
+
+    const auto& electronicRecord = acq.purchase("R1", 5);
+    CHECK(electronicRecord.preTaxCost == Money::of(100));
+    CHECK(electronicRecord.tax == Money::of(20));
+    CHECK(electronicRecord.cost == Money::of(120));
+
+    // Q6: Budget spending includes tax.
+    CHECK(b.spent() == Money::of(340));
+    CHECK(acq.totalSpent() == Money::of(340));
+
+    // Q6: Reports show pre-tax, tax, and post-tax totals.
+    std::ostringstream report;
+    acq.printReport(report);
+
+    CHECK(report.str().find("pre-tax: 200.00") != std::string::npos);
+    CHECK(report.str().find("tax: 20.00") != std::string::npos);
+    CHECK(report.str().find("total: 220.00") != std::string::npos);
+    CHECK(report.str().find("Pre-tax total: 300.00") != std::string::npos);
+    CHECK(report.str().find("Tax total: 40.00") != std::string::npos);
+    CHECK(report.str().find("Post-tax total spent: 340.00") !=
+          std::string::npos);
+
+    // Q6: Reject negative tax rates.
+    CHECK_THROWS(acq.setTaxRates(TaxRates{-1.0, 0.0}),
+                 std::invalid_argument);
+
+    // Q6: Overall budget checks use the post-tax cost.
+    Budget smallBudget(Money::of(219));
+    AcquisitionManager limitedAcq(c, smallBudget, TaxRates{10.0, 20.0});
+
+    std::string reason;
+    CHECK(!limitedAcq.canPurchase("B1", 2, &reason));
+    CHECK(reason.find("overall budget exceeded") != std::string::npos);
+
+    CHECK_THROWS(limitedAcq.purchase("B1", 2), BudgetExceededError);
+    CHECK(smallBudget.spent() == Money::of(0));
+
+    // Q6: Category spend quotas also use the post-tax cost.
+    Budget quotaBudget(Money::of(1000));
+    quotaBudget.setQuota(ResourceCategory::Book,
+                        {10, Money::of(219)});
+
+    AcquisitionManager quotaAcq(c, quotaBudget, TaxRates{10.0, 20.0});
+
+    CHECK(!quotaAcq.canPurchase("B1", 2, &reason));
+    CHECK(reason.find("spend quota exceeded") != std::string::npos);
+
+    CHECK_THROWS(quotaAcq.purchase("B1", 2), QuotaExceededError);
+    CHECK(quotaBudget.spent() == Money::of(0));
+}
+
+
+
 int main() {
     testMoney();
     testResourcesAndCost();
     testCatalog();
     testBudget();
     testAcquisition();
+    testTaxes();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
