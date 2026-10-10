@@ -251,6 +251,47 @@ int main() {
     std::cout << "AT003 holdings: "
               << rejectedCatalog.holdings("AT003") << "\n";
 
+        // Q12: Vendors — automatically purchase from the cheapest vendor.
+    std::cout << "\n=== Q12: Vendor Selection ===\n";
+
+    Catalog vendorCatalog;
+
+    vendorCatalog.emplace<Book>(
+        "V001",
+        "Vendor Demonstration Book",
+        std::vector<std::string>{"Demo Author"},
+        "ISBN-V001",
+        "Demo Publisher",
+        2026,
+        Money::of(100));
+
+    Budget vendorBudget(Money::of(1000));
+    AcquisitionManager vendorAcq(vendorCatalog, vendorBudget);
+
+    vendorAcq.addVendorOffer("V001", "Vendor A", Money::of(120));
+    vendorAcq.addVendorOffer("V001", "Vendor B", Money::of(80));
+    vendorAcq.addVendorOffer("V001", "Vendor C", Money::of(100));
+
+    std::cout << "Available vendors:\n";
+    for (const auto& offer : vendorAcq.vendorOffers("V001")) {
+        std::cout << "  " << offer.vendor
+                  << " - " << offer.unitPrice << " per copy\n";
+    }
+
+    std::cout << "Cheapest vendor: "
+              << vendorAcq.cheapestVendor("V001") << "\n";
+
+    std::cout << "Quote for 2 copies: "
+              << vendorAcq.quote("V001", 2) << "\n";
+
+    const auto& vendorRecord = vendorAcq.purchase("V001", 2);
+
+    std::cout << "Purchase approved: "
+              << (vendorRecord.approved ? "Yes" : "No") << "\n";
+
+    std::cout << "\n--- Vendor Acquisition Report ---\n";
+    vendorAcq.printReport(std::cout);
+
     return 0;
 
 }

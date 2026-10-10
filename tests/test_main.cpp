@@ -435,6 +435,95 @@ static void testAcquisition() {
 
 }
 
+static void testVendors() {
+    // Q12: The cheapest vendor is selected automatically.
+    Catalog catalog;
+    catalog.emplace<Book>(
+        "V1", "Vendor Test Book",
+        std::vector<std::string>{"Author"}, "ISBN-V1", "Publisher",
+        2026, Money::of(100));
+
+    Budget budget(Money::of(1000));
+    AcquisitionManager acq(catalog, budget);
+
+    acq.addVendorOffer("V1", "Vendor A", Money::of(120));
+    acq.addVendorOffer("V1", "Vendor B", Money::of(80));
+    acq.addVendorOffer("V1", "Vendor C", Money::of(100));
+
+    CHECK(acq.cheapestVendor("V1") == "Vendor B");
+    CHECK(acq.quote("V1", 2) == Money::of(160));
+
+    const auto& record = acq.purchase("V1", 2);
+
+    CHECK(record.approved);
+    CHECK(record.vendor == "Vendor B");
+    CHECK(record.preTaxCost == Money::of(160));
+    CHECK(record.cost == Money::of(160));
+    CHECK(catalog.holdings("V1") == 2);
+
+    // Q12: The order report identifies the selected vendor.
+    std::ostringstream report;
+    acq.printReport(report);
+    CHECK(report.str().find("vendor: Vendor B") != std::string::npos);
+
+        // Q12: Updating an existing vendor replaces its previous offer.
+    acq.addVendorOffer("V1", "Vendor B", Money::of(150));
+    CHECK(acq.cheapestVendor("V1") == "Vendor C");
+    CHECK(acq.quote("V1", 1) == Money::of(100));
+
+    // Q12: Invalid offers are rejected.
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "", Money::of(50)),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "Vendor D", Money::of(-1)),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        acq.addVendorOffer("UNKNOWN", "Vendor D", Money::of(50)),
+        NotFoundError);
+
+        // Q12: Updating an existing vendor replaces its previous offer.
+    acq.addVendorOffer("V1", "Vendor B", Money::of(150));
+    CHECK(acq.cheapestVendor("V1") == "Vendor C");
+    CHECK(acq.quote("V1", 1) == Money::of(100));
+
+    // Q12: Invalid offers are rejected.
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "", Money::of(50)),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "Vendor D", Money::of(-1)),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        acq.addVendorOffer("UNKNOWN", "Vendor D", Money::of(50)),
+        NotFoundError);
+        // Q12: Cheapest vendor pricing works for electronic resources.
+    Catalog electronicCatalog;
+    electronicCatalog.emplace<ElectronicResource>(
+        "E1", "Vendor Test Database", "Publisher",
+        2026, Money::of(100), "https://example.com",
+        LicenseModel::AnnualSubscription, Money::of(500));
+
+    Budget electronicBudget(Money::of(10000));
+    AcquisitionManager electronicAcq(electronicCatalog, electronicBudget);
+
+    electronicAcq.addVendorOffer("E1", "Vendor X", Money::of(120));
+    electronicAcq.addVendorOffer("E1", "Vendor Y", Money::of(80));
+
+    CHECK(electronicAcq.cheapestVendor("E1") == "Vendor Y");
+
+    // Platform fee 500 + 2 seats * 80 = 660.
+    CHECK(electronicAcq.quote("E1", 2) == Money::of(660));
+
+    const auto& electronicRecord = electronicAcq.purchase("E1", 2);
+    CHECK(electronicRecord.approved);
+    CHECK(electronicRecord.vendor == "Vendor Y");
+    CHECK(electronicRecord.preTaxCost == Money::of(660));
+}
 
 static void testTaxes() {
     Catalog c;
@@ -775,6 +864,7 @@ int main() {
     testBudget();
     testBudgetRollover();
     testAcquisition();
+    testVendors();
     testTaxes();
     testDistinctTitleLimits();
     testCancellation();

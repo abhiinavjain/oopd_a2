@@ -5,6 +5,7 @@
 #include <iosfwd>
 #include <string>
 #include <vector>
+#include <map>
 
 #include "bookmgmt/Budget.h"
 #include "bookmgmt/Catalog.h"
@@ -16,10 +17,18 @@ struct PurchaseRequest {
     int quantity;  // copies for print, seats for electronic
 };
 
+struct VendorOffer {
+    std::string vendor;
+    Money unitPrice;
+};
+
+
+
 struct PurchaseRecord {
     int orderNo;
     std::string resourceId;
     std::string title;
+    std::string vendor;
     ResourceCategory category;
     int quantity;
 
@@ -43,6 +52,15 @@ struct TaxRates {
 class AcquisitionManager {
 public:
     AcquisitionManager(Catalog& catalog, Budget& budget, TaxRates taxRates = {});
+    // Q12: Register vendor offers and inspect the cheapest offer.
+    void addVendorOffer(const std::string& resourceId,
+                        const std::string& vendor,
+                        Money unitPrice);
+
+    const std::vector<VendorOffer>& vendorOffers(
+        const std::string& resourceId) const;
+
+    std::string cheapestVendor(const std::string& resourceId) const;
     void setTaxRates(TaxRates taxRates);
     TaxRates taxRates() const { return taxRates_; }
 
@@ -74,14 +92,15 @@ public:
     void printReport(std::ostream& os) const;
 
 private:
-    PurchaseRecord& record(const Resource* resource, const std::string& id, int quantity, Money preTaxCost, Money tax,
-                  Money totalCost, bool approved, std::string reason);
+    Money costForVendor(const Resource& resource,int quantity,Money unitPrice) const;
+    PurchaseRecord& record(const Resource* resource, const std::string& id, int quantity, Money preTaxCost, Money tax, Money totalCost, bool approved, std::string reason);
 
     void refreshTitleUsage(ResourceCategory category, const std::string& resourceId);
 
     Catalog& catalog_;
     Budget& budget_;
     TaxRates taxRates_;
+    std::map<std::string, std::vector<VendorOffer>> vendorOffers_;
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;
 };

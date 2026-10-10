@@ -1,12 +1,15 @@
 #include "bookmgmt/Acquisition.h"
 
 #include <cmath>
+#include <algorithm>
 #include <iomanip>
 #include <ostream>
 #include <stdexcept>
 #include <utility>
 
 #include "bookmgmt/Exceptions.h"
+#include "bookmgmt/Book.h"
+#include "bookmgmt/ElectronicResource.h"
 
 namespace bookmgmt {
 
@@ -14,6 +17,99 @@ AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget,
                                        TaxRates taxRates)
     : catalog_(catalog), budget_(budget) {
     setTaxRates(taxRates);
+}
+
+void AcquisitionManager::addVendorOffer(const std::string& resourceId,
+                                        const std::string& vendor,
+                                        Money unitPrice) {
+    if (!catalog_.contains(resourceId)) {
+        throw NotFoundError(resourceId);
+    }
+
+    if (vendor.empty()) {
+        throw std::invalid_argument("vendor name must not be empty");
+    }
+
+    if (unitPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    auto& offers = vendorOffers_[resourceId];
+
+    for (auto& offer : offers) {
+        if (offer.vendor == vendor) {
+            offer.unitPrice = unitPrice;
+            return;
+        }
+    }
+
+    offers.push_back(VendorOffer{vendor, unitPrice});
+}
+
+const std::vector<VendorOffer>& AcquisitionManager::vendorOffers(
+    const std::string& resourceId) const {
+    catalog_.get(resourceId);
+
+    static const std::vector<VendorOffer> emptyOffers;
+
+    const auto it = vendorOffers_.find(resourceId);
+    return it == vendorOffers_.end() ? emptyOffers : it->second;
+}
+
+std::string AcquisitionManager::cheapestVendor(
+    const std::string& resourceId) const {
+    const auto& offers = vendorOffers(resourceId);
+
+    if (offers.empty()) {
+        return {};
+    }
+
+    const auto cheapest = std::min_element(
+        offers.begin(), offers.end(),
+        [](const VendorOffer& a, const VendorOffer& b) {
+            return a.unitPrice < b.unitPrice;
+        });
+
+    return cheapest->vendor;
+}
+
+
+Money AcquisitionManager::costForVendor(const Resource& resource,
+                                        int quantity,
+                                        Money unitPrice) const {
+    if (quantity <= 0) {
+        throw std::invalid_argument("quantity must be positive");
+    }
+
+    Money total = unitPrice * quantity;
+
+    if (const auto* book = dynamic_cast<const Book*>(&resource)) {
+        if (book->binding() == Binding::Hardcover) {
+            total = Money::fromMinor(total.minorUnits() * 120 / 100);
+        }
+
+        if (quantity >= 10) {
+            total = Money::fromMinor(total.minorUnits() * 90 / 100);
+        }
+
+        return total;
+    }
+
+    if (const auto* electronic =
+            dynamic_cast<const ElectronicResource*>(&resource)) {
+        total = electronic->platformFee() + unitPrice *
+            ((quantity < 50) ? quantity : 50);
+
+        if (quantity > 50) {
+            Money extra = unitPrice * (quantity - 50);
+            extra = Money::fromMinor(extra.minorUnits() / 2);
+            total += extra;
+        }
+
+        return total;
+    }
+
+    return total;
 }
 
 void AcquisitionManager::setTaxRates(TaxRates taxRates) {
@@ -29,12 +125,25 @@ void AcquisitionManager::setTaxRates(TaxRates taxRates) {
 }
 
 Money AcquisitionManager::quote(const std::string& id, int quantity) const {
-    return catalog_.get(id).costFor(quantity);
+    const Resource& resource = catalog_.get(id);
+    const auto& offers = vendorOffers(id);
+
+    if (offers.empty()) {
+        return resource.costFor(quantity);
+    }
+
+    const auto cheapest = std::min_element(
+        offers.begin(), offers.end(),
+        [](const VendorOffer& a, const VendorOffer& b) {
+            return a.unitPrice < b.unitPrice;
+        });
+
+    return costForVendor(resource, quantity, cheapest->unitPrice);
 }
 
 Money AcquisitionManager::taxFor(const std::string& id, int quantity) const {
     const Resource& resource = catalog_.get(id);
-    const Money preTaxCost = resource.costFor(quantity);
+    const Money preTaxCost = quote(id, quantity);
 
     const double rate = resource.isDigital()
                             ? taxRates_.electronicPercent
@@ -60,7 +169,7 @@ bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
         if (quantity <= 0) {
             why = "quantity must be positive";
         } else {
-            const Money preTaxCost = resource->costFor(quantity);
+            const Money preTaxCost = quote(id, quantity);
             const Money tax = taxFor(id, quantity);
             const Money totalCost = preTaxCost + tax;
 
@@ -81,10 +190,15 @@ PurchaseRecord& AcquisitionManager::record(
     const Resource* resource, const std::string& id, int quantity,
     Money preTaxCost, Money tax, Money totalCost, bool approved,
     std::string reason) {
+
+    const std::string vendor =
+        approved ? cheapestVendor(id) : std::string{};
+
     history_.push_back(PurchaseRecord{
         nextOrderNo_++,
         id,
         resource ? resource->title() : std::string("(unknown)"),
+        vendor,
         resource ? resource->category() : ResourceCategory::Book,
         quantity,
         preTaxCost,
@@ -100,7 +214,7 @@ const PurchaseRecord& AcquisitionManager::purchase(const std::string& id,
                                                     int quantity) {
     const Resource& resource = catalog_.get(id);
 
-    const Money preTaxCost = resource.costFor(quantity);
+    const Money preTaxCost = quote(id, quantity);
     const Money tax = taxFor(id, quantity);
     const Money totalCost = preTaxCost + tax;
 
@@ -150,6 +264,7 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
         nextOrderNo_,
         resourceId,
         it->title,
+        it->vendor,
         category,
         quantity,
         preTaxCost,
@@ -200,7 +315,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             } else if (request.quantity <= 0) {
                 reason = "quantity must be positive";
             } else {
-                preTaxCost = resource->costFor(request.quantity);
+                preTaxCost = quote(request.resourceId, request.quantity);
                 tax = taxFor(request.resourceId, request.quantity);
                 totalCost = preTaxCost + tax;
 
@@ -241,7 +356,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
         } else if (request.quantity <= 0) {
             reason = "quantity must be positive";
         } else {
-            preTaxCost = resource->costFor(request.quantity);
+            preTaxCost = quote(request.resourceId, request.quantity);
             tax = taxFor(request.resourceId, request.quantity);
             totalCost = preTaxCost + tax;
 
@@ -338,11 +453,15 @@ void AcquisitionManager::printReport(std::ostream& os) const {
     }
 
     os << std::setw(6) << purchaseRecord.resourceId
-       << " x" << std::setw(3) << purchaseRecord.quantity
-       << "  pre-tax: " << purchaseRecord.preTaxCost
-       << "  tax: " << purchaseRecord.tax
-       << "  total: " << purchaseRecord.cost
-       << "  " << purchaseRecord.title;
+    << " x" << std::setw(3) << purchaseRecord.quantity
+    << "  pre-tax: " << purchaseRecord.preTaxCost
+    << "  tax: " << purchaseRecord.tax
+    << "  total: " << purchaseRecord.cost
+    << "  " << purchaseRecord.title;
+
+    if (!purchaseRecord.vendor.empty()) {
+        os << "  vendor: " << purchaseRecord.vendor;
+    }
 
     if (!purchaseRecord.approved && !purchaseRecord.isCancellation) {
         os << "\n        reason: " << purchaseRecord.reason;

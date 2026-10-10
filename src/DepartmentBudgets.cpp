@@ -105,10 +105,11 @@ std::vector<PurchaseRecord> DepartmentBudgets::processBatch(
     for (const auto& request : requests) {
         if (!hasDepartment(request.department)) {
             results.push_back(PurchaseRecord{
-                0,
-                request.resourceId,
-                "(unknown)",
-                ResourceCategory::Book,
+            0,
+            request.resourceId,
+            "(unknown)",
+            "",
+            ResourceCategory::Book,
                 request.quantity,
                 Money{},
                 Money{},
