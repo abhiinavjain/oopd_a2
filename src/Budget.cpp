@@ -22,6 +22,21 @@ Budget::Budget(Money total) : total_(total) {
     if (total_.isNegative()) throw std::invalid_argument("budget must not be negative");
 }
 
+Budget Budget::createNextYear(double carryForwardPercentage) const {
+    if (carryForwardPercentage < 0.0 || carryForwardPercentage > 100.0) {
+        throw std::invalid_argument(
+            "carry-forward percentage must be between 0 and 100");
+    }
+
+    const auto percentage = static_cast<std::int64_t>(
+        carryForwardPercentage * 100.0 + 0.5);
+
+    const auto carriedMinorUnits =
+        (remaining().minorUnits() * percentage) / 10000;
+
+    return Budget(Money::fromMinor(carriedMinorUnits));
+}
+
 void Budget::setQuota(ResourceCategory c, Quota q) {
     if (q.maxUnits < 0 || q.maxSpend.isNegative())
         throw std::invalid_argument("quota limits must not be negative");

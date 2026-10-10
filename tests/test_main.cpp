@@ -306,6 +306,37 @@ static void testBudget() {
     CHECK(b.spent() == Money::of(300));  // failed commits changed nothing
 }
 
+
+static void testBudgetRollover() {
+    Budget currentYear(Money::of(10000));
+
+    // Spend 6,000; 4,000 remains.
+    currentYear.commit(ResourceCategory::Book, 1, Money::of(6000));
+
+    // Carry forward 50% of the unspent amount.
+    Budget nextYear = currentYear.createNextYear(50.0);
+
+    CHECK(nextYear.total() == Money::of(2000));
+    CHECK(nextYear.spent() == Money::of(0));
+    CHECK(nextYear.remaining() == Money::of(2000));
+
+    // The original budget remains unchanged.
+    CHECK(currentYear.total() == Money::of(10000));
+    CHECK(currentYear.spent() == Money::of(6000));
+    CHECK(currentYear.remaining() == Money::of(4000));
+
+    // Carry forward 0% and 100%.
+    CHECK(currentYear.createNextYear(0.0).total() == Money::of(0));
+    CHECK(currentYear.createNextYear(100.0).total() == Money::of(4000));
+
+    // Fractional percentage.
+    CHECK(currentYear.createNextYear(25.5).total() == Money::of(1020));
+
+    // Invalid percentages must be rejected.
+    CHECK_THROWS(currentYear.createNextYear(-1.0), std::invalid_argument);
+    CHECK_THROWS(currentYear.createNextYear(101.0), std::invalid_argument);
+}
+
 static void testAcquisition() {
     Catalog c;
     c.emplace<Book>("B1", "Book", std::vector<std::string>{"A"}, "i", "P", 2020,
@@ -681,6 +712,7 @@ int main() {
     testResourcesAndCost();
     testCatalog();
     testBudget();
+    testBudgetRollover();
     testAcquisition();
     testTaxes();
     testDistinctTitleLimits();

@@ -170,5 +170,26 @@ int main() {
     std::cout << "\n--- Physics Acquisition Report ---\n";
     departments.acquisitionFor("Physics").printReport(std::cout);
 
+
+        // Q10: Year-end budget rollover
+    std::cout << "\n=== Q10: Year-end Budget Rollover ===\n";
+
+    Budget currentYear(Money::of(10000));
+
+    // Simulate spending during the current year.
+    currentYear.commit(ResourceCategory::Book, 1, Money::of(6000));
+
+    std::cout << "Current year's budget:\n";
+    currentYear.print(std::cout);
+
+    // Carry forward 50% of the unspent amount.
+    const double carryForwardPercentage = 50.0;
+    Budget nextYear = currentYear.createNextYear(carryForwardPercentage);
+
+    std::cout << "\nCarry-forward percentage: "
+              << carryForwardPercentage << "%\n";
+    std::cout << "Next year's budget:\n";
+    nextYear.print(std::cout);
+
     return 0;
 }
