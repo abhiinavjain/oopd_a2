@@ -124,5 +124,51 @@ int main() {
     } catch (const QuotaExceededError& e) {
         std::cout << "QuotaExceededError: " << e.what() << "\n";
     }
+
+        // Q9: Independent budgets for different departments.
+    std::cout << "\n=== Q9: Department Budgets ===\n";
+
+    DepartmentBudgets departments(catalog);
+
+    departments.addDepartment("Computer Science", Money::of(10000));
+    departments.addDepartment("Physics", Money::of(5000));
+
+    // Set independent category quotas for each department.
+    departments.budgetFor("Computer Science")
+        .setQuota(ResourceCategory::Book, {10, Money::of(6000)});
+
+    departments.budgetFor("Physics")
+        .setQuota(ResourceCategory::Book, {5, Money::of(2000)});
+
+    // Requests explicitly identify the department being charged.
+    auto departmentResults = departments.processBatch({
+    {"Computer Science", "B001", 2},
+    {"Physics", "B003", 1},
+    {"Computer Science", "B002", 1},
+    {"Physics", "B001", 1},
+    {"Physics", "B003", 1}
+    });
+
+    for (const auto& record : departmentResults) {
+        std::cout << "Resource: " << record.resourceId
+                  << " | Quantity: " << record.quantity
+                  << " | Approved: "
+                  << (record.approved ? "Yes" : "No")
+                  << " | Cost: " << record.cost
+                  << " | Reason: " << record.reason << "\n";
+    }
+
+    std::cout << "\n--- Computer Science Budget ---\n";
+    departments.budgetFor("Computer Science").print(std::cout);
+
+    std::cout << "\n--- Physics Budget ---\n";
+    departments.budgetFor("Physics").print(std::cout);
+
+    std::cout << "\n--- Computer Science Acquisition Report ---\n";
+    departments.acquisitionFor("Computer Science").printReport(std::cout);
+
+    std::cout << "\n--- Physics Acquisition Report ---\n";
+    departments.acquisitionFor("Physics").printReport(std::cout);
+
     return 0;
 }

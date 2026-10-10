@@ -579,6 +579,103 @@ static void testCancellation() {
 }
 
 
+static void testDepartmentBudgets() {
+    Catalog c;
+
+    c.emplace<Book>(
+        "B1", "Clean Code", std::vector<std::string>{"Author"},
+        "ISBN1", "Publisher", 2020, Money::of(100));
+
+    c.emplace<Book>(
+        "B2", "Design Patterns", std::vector<std::string>{"Author"},
+        "ISBN2", "Publisher", 2021, Money::of(200));
+
+    DepartmentBudgets departments(c);
+
+    // Create departments with independent budgets.
+    departments.addDepartment("Computer Science", Money::of(500));
+    departments.addDepartment("Physics", Money::of(300));
+
+    CHECK(departments.hasDepartment("Computer Science"));
+    CHECK(departments.hasDepartment("Physics"));
+    CHECK(!departments.hasDepartment("Chemistry"));
+
+    // Each department starts with its own independent budget.
+    CHECK(departments.budgetFor("Computer Science").spent() == Money::of(0));
+    CHECK(departments.budgetFor("Physics").spent() == Money::of(0));
+
+    // Purchase for Computer Science.
+    const auto& csPurchase =
+        departments.purchase("Computer Science", "B1", 2);
+
+    CHECK(csPurchase.approved);
+    CHECK(csPurchase.cost == Money::of(200));
+    CHECK(departments.budgetFor("Computer Science").spent() ==
+          Money::of(200));
+
+    // Physics spending remains unchanged.
+    CHECK(departments.budgetFor("Physics").spent() == Money::of(0));
+
+    // Physics can purchase independently, despite the CS purchase.
+    const auto& physicsPurchase =
+        departments.purchase("Physics", "B2", 1);
+
+    CHECK(physicsPurchase.approved);
+    CHECK(physicsPurchase.cost == Money::of(200));
+    CHECK(departments.budgetFor("Physics").spent() == Money::of(200));
+
+    // The shared catalog reflects purchases from both departments.
+    CHECK(c.holdings("B1") == 2);
+    CHECK(c.holdings("B2") == 1);
+
+    // A purchase exceeding Physics' remaining budget is rejected.
+    std::string reason;
+    CHECK(!departments.canPurchase("Physics", "B2", 1, &reason));
+    CHECK(!reason.empty());
+
+    // Unknown departments are handled without throwing in canPurchase().
+    CHECK(!departments.canPurchase("Chemistry", "B1", 1, &reason));
+    CHECK(reason.find("department not found") != std::string::npos);
+
+    // Duplicate department names are rejected.
+    CHECK_THROWS(
+        departments.addDepartment("Physics", Money::of(100)),
+        std::invalid_argument);
+
+    // Empty department names are rejected.
+    CHECK_THROWS(
+        departments.addDepartment("", Money::of(100)),
+        std::invalid_argument);
+
+    // Unknown departments are rejected by budgetFor().
+    CHECK_THROWS(
+        departments.budgetFor("Chemistry"),
+        std::invalid_argument);
+
+    // Batch requests are charged to their respective departments.
+    const auto batchResults = departments.processBatch({
+        {"Computer Science", "B1", 1},
+        {"Physics", "B1", 1},
+        {"Chemistry", "B1", 1}
+    });
+
+    CHECK(batchResults.size() == 3);
+    CHECK(batchResults[0].approved);
+    CHECK(batchResults[1].approved);
+    CHECK(!batchResults[2].approved);
+
+    CHECK(departments.budgetFor("Computer Science").spent() ==
+          Money::of(300));
+    CHECK(departments.budgetFor("Physics").spent() ==
+          Money::of(300));
+
+    // Each department maintains its own purchase history.
+    CHECK(departments.acquisitionFor("Computer Science").history().size() ==
+          2);
+    CHECK(departments.acquisitionFor("Physics").history().size() == 2);
+}
+
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -588,6 +685,7 @@ int main() {
     testTaxes();
     testDistinctTitleLimits();
     testCancellation();
+    testDepartmentBudgets();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
