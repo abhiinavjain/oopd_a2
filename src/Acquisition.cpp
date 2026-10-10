@@ -180,9 +180,53 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
 }
 
 std::vector<PurchaseRecord> AcquisitionManager::processBatch(
-    const std::vector<PurchaseRequest>& requests) {
+    const std::vector<PurchaseRequest>& requests, bool allOrNothing) {
+
     std::vector<PurchaseRecord> results;
     results.reserve(requests.size());
+
+    // Normal mode: preserve the existing independent-request behavior.
+    if (!allOrNothing) {
+        for (const auto& request : requests) {
+            const Resource* resource = catalog_.find(request.resourceId);
+
+            Money preTaxCost;
+            Money tax;
+            Money totalCost;
+            std::string reason;
+
+            if (!resource) {
+                reason = "resource not found: " + request.resourceId;
+            } else if (request.quantity <= 0) {
+                reason = "quantity must be positive";
+            } else {
+                preTaxCost = resource->costFor(request.quantity);
+                tax = taxFor(request.resourceId, request.quantity);
+                totalCost = preTaxCost + tax;
+
+                reason = budget_.check(resource->category(),
+                                       request.quantity,
+                                       totalCost,
+                                       request.resourceId);
+            }
+
+            if (reason.empty()) {
+                results.push_back(
+                    purchase(request.resourceId, request.quantity));
+            } else {
+                results.push_back(record(resource, request.resourceId,
+                                         request.quantity, preTaxCost, tax,
+                                         totalCost, false, reason));
+            }
+        }
+
+        return results;
+    }
+
+    // All-or-nothing mode: validate the entire batch using a temporary
+    // budget. The real budget, catalog and holdings remain untouched
+    // until every request has passed validation.
+    Budget simulatedBudget = budget_;
 
     for (const auto& request : requests) {
         const Resource* resource = catalog_.find(request.resourceId);
@@ -201,17 +245,44 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             tax = taxFor(request.resourceId, request.quantity);
             totalCost = preTaxCost + tax;
 
-            reason = budget_.check(resource->category(), request.quantity,
-                       totalCost, request.resourceId);
+            reason = simulatedBudget.check(resource->category(),
+                                           request.quantity,
+                                           totalCost,
+                                           request.resourceId);
+
+            if (reason.empty()) {
+                simulatedBudget.commit(resource->category(),
+                                       request.quantity,
+                                       totalCost,
+                                       request.resourceId);
+            }
         }
 
-        if (reason.empty()) {
-            results.push_back(purchase(request.resourceId, request.quantity));
-        } else {
-            results.push_back(record(resource, request.resourceId,
-                                     request.quantity, preTaxCost, tax,
-                                     totalCost, false, reason));
+        if (!reason.empty()) {
+            // Reject the entire batch. No purchase has been committed
+            // to the real budget or catalog.
+            for (const auto& rejectedRequest : requests) {
+                const Resource* rejectedResource =
+                    catalog_.find(rejectedRequest.resourceId);
+
+                results.push_back(record(
+                    rejectedResource,
+                    rejectedRequest.resourceId,
+                    rejectedRequest.quantity,
+                    Money{},
+                    Money{},
+                    Money{},
+                    false,
+                    "batch rejected: " + reason));
+            }
+
+            return results;
         }
+    }
+
+    // Every request passed preflight; now commit all purchases.
+    for (const auto& request : requests) {
+        results.push_back(purchase(request.resourceId, request.quantity));
     }
 
     return results;

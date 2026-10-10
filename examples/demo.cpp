@@ -191,5 +191,66 @@ int main() {
     std::cout << "Next year's budget:\n";
     nextYear.print(std::cout);
 
+        // Q11: All-or-nothing batch processing.
+    std::cout << "\n=== Q11: All-or-Nothing Batch Processing ===\n";
+
+    Catalog atomicCatalog;
+
+    atomicCatalog.emplace<Book>(
+        "AT001", "Atomic Book 1",
+        std::vector<std::string>{"Author"}, "ISBN-AT001", "Publisher",
+        2026, Money::of(100));
+
+    atomicCatalog.emplace<Book>(
+        "AT002", "Atomic Book 2",
+        std::vector<std::string>{"Author"}, "ISBN-AT002", "Publisher",
+        2026, Money::of(200));
+
+    Budget atomicBudget(Money::of(500));
+    AcquisitionManager atomicAcq(atomicCatalog, atomicBudget);
+
+    // Example 1: Every request is valid, so the entire batch succeeds.
+    std::cout << "\n--- Successful batch ---\n";
+
+    auto successfulBatch = atomicAcq.processBatch(
+        {{"AT001", 1}, {"AT002", 1}}, true);
+
+    for (const auto& record : successfulBatch) {
+        std::cout << record.resourceId
+                  << " | Approved: "
+                  << (record.approved ? "Yes" : "No")
+                  << " | Cost: " << record.cost << "\n";
+    }
+
+    std::cout << "Budget spent: " << atomicBudget.spent() << "\n";
+
+    // Example 2: One invalid request rejects the entire batch.
+    std::cout << "\n--- Rejected batch ---\n";
+
+    Catalog rejectedCatalog;
+
+    rejectedCatalog.emplace<Book>(
+        "AT003", "Atomic Book 3",
+        std::vector<std::string>{"Author"}, "ISBN-AT003", "Publisher",
+        2026, Money::of(100));
+
+    Budget rejectedBudget(Money::of(500));
+    AcquisitionManager rejectedAcq(rejectedCatalog, rejectedBudget);
+
+    auto rejectedBatch = rejectedAcq.processBatch(
+        {{"AT003", 1}, {"MISSING", 1}}, true);
+
+    for (const auto& record : rejectedBatch) {
+        std::cout << record.resourceId
+                  << " | Approved: "
+                  << (record.approved ? "Yes" : "No")
+                  << " | Reason: " << record.reason << "\n";
+    }
+
+    std::cout << "Budget spent: " << rejectedBudget.spent() << "\n";
+    std::cout << "AT003 holdings: "
+              << rejectedCatalog.holdings("AT003") << "\n";
+
     return 0;
+
 }

@@ -64,14 +64,10 @@ public:
     // Cancels an approved purchase and records the refund in history.
     // The original purchase record is preserved.
     const PurchaseRecord& cancel(int orderNo);
-
-
-
-    // Processes requests in order; each is approved or rejected on its own
-    // (never throws for a rejected request). Every outcome is recorded.
-    // EXTENSION POINT: priority ordering, all-or-nothing batches, ...
-    std::vector<PurchaseRecord> processBatch(const std::vector<PurchaseRequest>& reqs);
-
+        // Processes requests in order.
+    // If allOrNothing is true, no purchases occur if any request is rejected.
+    // Otherwise, each request is approved or rejected independently.
+    std::vector<PurchaseRecord> processBatch( const std::vector<PurchaseRequest>& reqs, bool allOrNothing = false);
     const std::vector<PurchaseRecord>& history() const { return history_; }
     Money totalSpent() const;
 

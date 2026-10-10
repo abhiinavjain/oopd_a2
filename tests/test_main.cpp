@@ -372,6 +372,67 @@ static void testAcquisition() {
     CHECK(b.spent() == acq.totalSpent());
     CHECK(c.holdings("R1") == 10 && c.holdings("B1") == 3);
     CHECK(acq.history().size() == 6);
+
+        // Q11: All-or-nothing batch succeeds when every request is valid.
+    Catalog atomicCatalog;
+    atomicCatalog.emplace<Book>(
+        "A1", "Atomic Book 1",
+        std::vector<std::string>{"Author"}, "ISBN-A1", "Publisher",
+        2026, Money::of(100));
+    atomicCatalog.emplace<Book>(
+        "A2", "Atomic Book 2",
+        std::vector<std::string>{"Author"}, "ISBN-A2", "Publisher",
+        2026, Money::of(200));
+
+    Budget atomicBudget(Money::of(500));
+    AcquisitionManager atomicAcq(atomicCatalog, atomicBudget);
+
+    auto successfulBatch = atomicAcq.processBatch(
+        {{"A1", 1}, {"A2", 1}}, true);
+
+    CHECK(successfulBatch.size() == 2);
+    CHECK(successfulBatch[0].approved);
+    CHECK(successfulBatch[1].approved);
+    CHECK(atomicBudget.spent() == Money::of(300));
+    CHECK(atomicCatalog.holdings("A1") == 1);
+    CHECK(atomicCatalog.holdings("A2") == 1);
+
+    // Q11: One invalid request rejects the entire batch.
+    Catalog rejectedCatalog;
+    rejectedCatalog.emplace<Book>(
+        "B1", "Atomic Book 1",
+        std::vector<std::string>{"Author"}, "ISBN-B1", "Publisher",
+        2026, Money::of(100));
+    rejectedCatalog.emplace<Book>(
+        "B2", "Atomic Book 2",
+        std::vector<std::string>{"Author"}, "ISBN-B2", "Publisher",
+        2026, Money::of(200));
+
+    Budget rejectedBudget(Money::of(500));
+    AcquisitionManager rejectedAcq(rejectedCatalog, rejectedBudget);
+
+    auto rejectedBatch = rejectedAcq.processBatch(
+        {{"B1", 1}, {"MISSING", 1}}, true);
+
+    CHECK(rejectedBatch.size() == 2);
+    CHECK(!rejectedBatch[0].approved);
+    CHECK(!rejectedBatch[1].approved);
+    CHECK(rejectedBudget.spent() == Money::of(0));
+    CHECK(rejectedCatalog.holdings("B1") == 0);
+    CHECK(rejectedAcq.totalSpent() == Money::of(0));
+
+    // Q11: Individually valid requests that collectively exceed the budget
+    // must also reject the entire batch.
+    auto overBudgetBatch = rejectedAcq.processBatch(
+        {{"B1", 2}, {"B2", 2}}, true);
+
+    CHECK(overBudgetBatch.size() == 2);
+    CHECK(!overBudgetBatch[0].approved);
+    CHECK(!overBudgetBatch[1].approved);
+    CHECK(rejectedBudget.spent() == Money::of(0));
+    CHECK(rejectedCatalog.holdings("B1") == 0);
+    CHECK(rejectedCatalog.holdings("B2") == 0);
+
 }
 
 
