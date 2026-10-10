@@ -110,6 +110,75 @@ const PurchaseRecord& AcquisitionManager::purchase(const std::string& id,
     return record(&resource, id, quantity, preTaxCost, tax, totalCost, true, {});
 }
 
+const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
+    auto it = history_.begin();
+
+    while (it != history_.end() && it->orderNo != orderNo) {
+        ++it;
+    }
+
+    if (it == history_.end()) {
+        throw std::invalid_argument("order not found");
+    }
+
+    if (!it->approved || it->isCancellation) {
+        throw std::invalid_argument(
+            "only approved purchases can be cancelled");
+    }
+
+    if (it->cancelled) {
+        throw std::invalid_argument("purchase already cancelled");
+    }
+
+    const std::size_t index =
+        static_cast<std::size_t>(it - history_.begin());
+
+    const std::string resourceId = it->resourceId;
+    const ResourceCategory category = it->category;
+    const int quantity = it->quantity;
+    const Money preTaxCost = it->preTaxCost;
+    const Money tax = it->tax;
+    const Money totalCost = it->cost;
+
+    if (catalog_.holdings(resourceId) < quantity) {
+        throw std::invalid_argument(
+            "cannot cancel: insufficient holdings");
+    }
+
+    // Prepare the cancellation record before changing financial state.
+    PurchaseRecord cancellationRecord{
+        nextOrderNo_,
+        resourceId,
+        it->title,
+        category,
+        quantity,
+        preTaxCost,
+        tax,
+        totalCost,
+        false,
+        "Refund for order #" + std::to_string(orderNo)
+    };
+
+    cancellationRecord.isCancellation = true;
+    cancellationRecord.cancelledOrderNo = orderNo;
+
+    // Allocate history capacity before modifying the budget or holdings.
+    history_.reserve(history_.size() + 1);
+
+    // Validate and apply the refund.
+    budget_.refund(category, quantity, totalCost, resourceId);
+
+    catalog_.addHoldings(resourceId, -quantity);
+
+    history_[index].cancelled = true;
+    history_.push_back(std::move(cancellationRecord));
+    ++nextOrderNo_;
+
+    refreshTitleUsage(category, resourceId);
+
+    return history_.back();
+}
+
 std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     const std::vector<PurchaseRequest>& requests) {
     std::vector<PurchaseRecord> results;
@@ -148,11 +217,29 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     return results;
 }
 
+
+void AcquisitionManager::refreshTitleUsage(
+    ResourceCategory category, const std::string& resourceId) {
+    for (const auto& purchaseRecord : history_) {
+        if (purchaseRecord.approved &&
+            !purchaseRecord.cancelled &&
+            !purchaseRecord.isCancellation &&
+            purchaseRecord.category == category &&
+            purchaseRecord.resourceId == resourceId) {
+            return;
+        }
+    }
+
+    budget_.releaseTitle(category, resourceId);
+}
+
 Money AcquisitionManager::totalSpent() const {
     Money sum;
 
     for (const auto& purchaseRecord : history_) {
-        if (purchaseRecord.approved) {
+        if (purchaseRecord.approved &&
+            !purchaseRecord.cancelled &&
+            !purchaseRecord.isCancellation) {
             sum += purchaseRecord.cost;
         }
     }
@@ -160,32 +247,44 @@ Money AcquisitionManager::totalSpent() const {
     return sum;
 }
 
+
+
 void AcquisitionManager::printReport(std::ostream& os) const {
     os << "Order history (" << history_.size() << " orders)\n";
 
     for (const auto& purchaseRecord : history_) {
-        os << "  #" << std::setw(3) << std::left
-           << purchaseRecord.orderNo << " "
-           << (purchaseRecord.approved ? "APPROVED" : "REJECTED") << "  "
-           << std::setw(6) << purchaseRecord.resourceId
-           << " x" << std::setw(3) << purchaseRecord.quantity
-           << "  pre-tax: " << purchaseRecord.preTaxCost
-           << "  tax: " << purchaseRecord.tax
-           << "  total: " << purchaseRecord.cost
-           << "  " << purchaseRecord.title;
+    os << "  #" << std::setw(3) << std::left
+       << purchaseRecord.orderNo << " ";
 
-        if (!purchaseRecord.approved) {
-            os << "\n        reason: " << purchaseRecord.reason;
-        }
-
-        os << "\n";
+    if (purchaseRecord.isCancellation) {
+        os << "CANCELLED (refund for order #"
+           << purchaseRecord.cancelledOrderNo << ")  ";
+    } else if (purchaseRecord.cancelled) {
+        os << "CANCELLED  ";
+    } else {
+        os << (purchaseRecord.approved ? "APPROVED" : "REJECTED")
+           << "  ";
     }
+
+    os << std::setw(6) << purchaseRecord.resourceId
+       << " x" << std::setw(3) << purchaseRecord.quantity
+       << "  pre-tax: " << purchaseRecord.preTaxCost
+       << "  tax: " << purchaseRecord.tax
+       << "  total: " << purchaseRecord.cost
+       << "  " << purchaseRecord.title;
+
+    if (!purchaseRecord.approved && !purchaseRecord.isCancellation) {
+        os << "\n        reason: " << purchaseRecord.reason;
+    }
+
+    os << "\n";
+}
 
     os << "Pre-tax total: ";
     Money preTaxTotal;
 
     for (const auto& purchaseRecord : history_) {
-        if (purchaseRecord.approved) {
+        if (purchaseRecord.approved &&!purchaseRecord.cancelled &&!purchaseRecord.isCancellation) {
             preTaxTotal += purchaseRecord.preTaxCost;
         }
     }
@@ -195,7 +294,7 @@ void AcquisitionManager::printReport(std::ostream& os) const {
     Money taxTotal;
 
     for (const auto& purchaseRecord : history_) {
-        if (purchaseRecord.approved) {
+        if (purchaseRecord.approved &&!purchaseRecord.cancelled &&!purchaseRecord.isCancellation) {
             taxTotal += purchaseRecord.tax;
         }
     }

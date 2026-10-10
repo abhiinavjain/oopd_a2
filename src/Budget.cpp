@@ -172,6 +172,58 @@ void Budget::commit(ResourceCategory c, int units, Money cost,
     titleUsage_[c].resourceIds.insert(resourceId);
 }
 
+void Budget::refund(ResourceCategory c, int units, Money cost,
+                    const std::string& resourceId) {
+    if (units <= 0) {
+        throw std::invalid_argument("refund quantity must be positive");
+    }
+
+    if (cost.isNegative()) {
+        throw std::invalid_argument("refund cost must not be negative");
+    }
+
+    auto titleIt = titleUsage_.find(c);
+    if (titleIt == titleUsage_.end() ||
+        titleIt->second.resourceIds.find(resourceId) ==
+            titleIt->second.resourceIds.end()) {
+        throw std::invalid_argument("resource has no recorded purchase");
+    }
+
+    auto usageIt = usage_.find(c);
+
+    if (usageIt == usage_.end() ||
+        usageIt->second.units < units ||
+        usageIt->second.spent < cost ||
+        spent_ < cost) {
+        throw std::invalid_argument("refund exceeds recorded purchases");
+    }
+
+    usageIt->second.units -= units;
+    usageIt->second.spent -= cost;
+    spent_ -= cost;
+
+    if (usageIt->second.units == 0 && usageIt->second.spent == Money{}) {
+        usage_.erase(usageIt);
+    }
+
+
+}
+
+void Budget::releaseTitle(ResourceCategory c,
+                          const std::string& resourceId) {
+    auto it = titleUsage_.find(c);
+
+    if (it == titleUsage_.end()) {
+        return;
+    }
+
+    it->second.resourceIds.erase(resourceId);
+
+    if (it->second.resourceIds.empty()) {
+        titleUsage_.erase(it);
+    }
+}
+
 void Budget::print(std::ostream& os) const {
     os << "Budget: total " << total_ << ", spent " << spent_ << ", remaining "
        << remaining() << "\n";

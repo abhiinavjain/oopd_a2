@@ -61,6 +61,11 @@ public:
     // Records a purchase. Throws QuotaExceededError / BudgetExceededError
     // (and changes nothing) if it would not fit.
     void commit(ResourceCategory c, int units, Money cost, const std::string& resourceId = "");
+    // Removes a resource ID from distinct-title tracking.
+    void releaseTitle(ResourceCategory c, const std::string& resourceId);
+
+    // Reverses a previously committed purchase.
+    void refund(ResourceCategory c, int units, Money cost, const std::string& resourceId);
 
     void print(std::ostream& os) const;
 

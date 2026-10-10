@@ -29,6 +29,11 @@ struct PurchaseRecord {
 
     bool approved;
     std::string reason;
+
+    // for que 8
+    bool cancelled = false;
+    int cancelledOrderNo = 0;
+    bool isCancellation = false;
 };
 struct TaxRates {
     double printPercent = 0.0;
@@ -56,6 +61,12 @@ public:
     // and holdings are updated and the record is added to history.
     const PurchaseRecord& purchase(const std::string& id, int quantity);
 
+    // Cancels an approved purchase and records the refund in history.
+    // The original purchase record is preserved.
+    const PurchaseRecord& cancel(int orderNo);
+
+
+
     // Processes requests in order; each is approved or rejected on its own
     // (never throws for a rejected request). Every outcome is recorded.
     // EXTENSION POINT: priority ordering, all-or-nothing batches, ...
@@ -69,6 +80,8 @@ public:
 private:
     PurchaseRecord& record(const Resource* resource, const std::string& id, int quantity, Money preTaxCost, Money tax,
                   Money totalCost, bool approved, std::string reason);
+
+    void refreshTitleUsage(ResourceCategory category, const std::string& resourceId);
 
     Catalog& catalog_;
     Budget& budget_;

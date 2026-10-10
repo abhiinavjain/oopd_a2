@@ -495,6 +495,90 @@ static void testDistinctTitleLimits() {
         std::invalid_argument);
 }
 
+
+static void testCancellation() {
+    Catalog c;
+
+    c.emplace<Book>("B1", "Clean Code",
+                    std::vector<std::string>{"Author"}, "ISBN1",
+                    "Publisher", 2020, Money::of(100));
+
+    c.emplace<Book>("B2", "Design Patterns",
+                    std::vector<std::string>{"Author"}, "ISBN2",
+                    "Publisher", 2021, Money::of(200));
+
+    Budget b(Money::of(2000));
+    b.setQuota(ResourceCategory::Book, {10, Money::of(1500)});
+    b.setTitleLimit(ResourceCategory::Book, 1);
+
+    AcquisitionManager acq(c, b, TaxRates{10.0, 0.0});
+
+    // Purchase the same resource twice.
+    const int firstOrder = acq.purchase("B1", 2).orderNo;
+    const int secondOrder = acq.purchase("B1", 1).orderNo;
+
+    CHECK(c.holdings("B1") == 3);
+    CHECK(b.spent() == Money::of(330));
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 1);
+
+    // Cancel the first purchase.
+    const PurchaseRecord& cancellation = acq.cancel(firstOrder);
+
+    CHECK(cancellation.isCancellation);
+    CHECK(cancellation.cancelledOrderNo == firstOrder);
+    CHECK(c.holdings("B1") == 1);
+    CHECK(b.spent() == Money::of(110));
+    CHECK(acq.totalSpent() == Money::of(110));
+
+    // The second active purchase keeps the title counted.
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 1);
+
+    // The original purchase remains in history and is marked cancelled.
+    bool originalFound = false;
+
+    for (const auto& rec : acq.history()) {
+        if (rec.orderNo == firstOrder) {
+            originalFound = true;
+            CHECK(rec.cancelled);
+            CHECK(!rec.isCancellation);
+        }
+    }
+
+    CHECK(originalFound);
+
+    // The title limit still rejects a different resource.
+    std::string reason;
+    CHECK(!acq.canPurchase("B2", 1, &reason));
+
+    // A purchase cannot be cancelled twice.
+    CHECK_THROWS(acq.cancel(firstOrder), std::invalid_argument);
+
+    // Cancel the remaining purchase of B1.
+    acq.cancel(secondOrder);
+
+    CHECK(c.holdings("B1") == 0);
+    CHECK(b.spent() == Money::of(0));
+    CHECK(acq.totalSpent() == Money::of(0));
+    CHECK(b.distinctTitlesFor(ResourceCategory::Book) == 0);
+
+    // The title slot is now available for B2.
+    CHECK(acq.canPurchase("B2", 1, &reason));
+
+    // Nonexistent orders cannot be cancelled.
+    CHECK_THROWS(acq.cancel(999), std::invalid_argument);
+
+    // Reports show net spending and cancellation records.
+    std::ostringstream report;
+    acq.printReport(report);
+
+    CHECK(report.str().find("CANCELLED") != std::string::npos);
+    CHECK(report.str().find("Pre-tax total: 0.00") != std::string::npos);
+    CHECK(report.str().find("Tax total: 0.00") != std::string::npos);
+    CHECK(report.str().find("Post-tax total spent: 0.00") !=
+          std::string::npos);
+}
+
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -503,6 +587,7 @@ int main() {
     testAcquisition();
     testTaxes();
     testDistinctTitleLimits();
+    testCancellation();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
