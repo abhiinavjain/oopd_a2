@@ -14,3 +14,4 @@
 #include "bookmgmt/AudioBook.h"
 #include "bookmgmt/Thesis.h"
 #include "bookmgmt/DepartmentBudgets.h"
+#include "bookmgmt/LendingManager.h"

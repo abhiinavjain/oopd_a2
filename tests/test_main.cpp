@@ -875,6 +875,75 @@ static void testDepartmentBudgets() {
 }
 
 
+
+static void testLendingManager() {
+    Catalog catalog;
+
+    catalog.emplace<Book>(
+        "B1", "Clean Code", std::vector<std::string>{"Robert Martin"},
+        "ISBN1", "Publisher", 2008, Money::of(500));
+    catalog.addHoldings("B1", 2);
+
+    catalog.emplace<ElectronicResource>(
+        "R1", "Digital Library", "Publisher", 2026,
+        Money::of(100), "https://example.com");
+    catalog.addHoldings("R1", 2);
+
+    LendingManager lending(catalog);
+
+    // Physical resources: borrowing and returning.
+    lending.borrow("P1", "B1");
+    lending.borrow("P2", "B1");
+
+    CHECK(lending.borrowedCount("P1", "B1") == 1);
+    CHECK(lending.borrowedCount("P2", "B1") == 1);
+    CHECK(lending.totalBorrowed("B1") == 2);
+
+    // No copies remain available.
+    CHECK_THROWS(lending.borrow("P3", "B1"), std::runtime_error);
+
+    // Returning a copy makes it available again.
+    lending.returnItem("P1", "B1");
+    CHECK(lending.borrowedCount("P1", "B1") == 0);
+    CHECK(lending.totalBorrowed("B1") == 1);
+
+    lending.borrow("P3", "B1");
+    CHECK(lending.totalBorrowed("B1") == 2);
+
+    // A patron cannot return a copy they did not borrow.
+    CHECK_THROWS(lending.returnItem("P1", "B1"), std::runtime_error);
+
+    // Electronic resources: opening and closing sessions.
+    lending.openSession("P1", "R1");
+    lending.openSession("P2", "R1");
+
+    CHECK(lending.sessionCount("P1", "R1") == 1);
+    CHECK(lending.sessionCount("P2", "R1") == 1);
+    CHECK(lending.totalSessions("R1") == 2);
+
+    // All licensed seats are occupied.
+    CHECK_THROWS(lending.openSession("P3", "R1"), std::runtime_error);
+
+    // Closing a session frees a seat.
+    lending.closeSession("P1", "R1");
+    CHECK(lending.sessionCount("P1", "R1") == 0);
+    CHECK(lending.totalSessions("R1") == 1);
+
+    lending.openSession("P3", "R1");
+    CHECK(lending.totalSessions("R1") == 2);
+
+    // A patron cannot close a session they did not open.
+    CHECK_THROWS(lending.closeSession("P1", "R1"), std::runtime_error);
+
+    // Enforce the distinction between physical and electronic resources.
+    CHECK_THROWS(lending.openSession("P1", "B1"), std::invalid_argument);
+    CHECK_THROWS(lending.borrow("P1", "R1"), std::invalid_argument);
+
+    // Invalid patron IDs and unknown resource IDs.
+    CHECK_THROWS(lending.borrow("", "B1"), std::invalid_argument);
+    CHECK_THROWS(lending.openSession("P1", "UNKNOWN"), NotFoundError);
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -887,6 +956,7 @@ int main() {
     testDistinctTitleLimits();
     testCancellation();
     testDepartmentBudgets();
+    testLendingManager();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

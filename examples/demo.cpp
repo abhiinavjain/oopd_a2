@@ -314,6 +314,50 @@ int main() {
     std::cout << "\n--- Vendor Acquisition Report ---\n";
     vendorAcq.printReport(std::cout);
 
+
+    // Q14: Lending management for physical and electronic resources.
+    std::cout << "\n=== Q14: Lending Management ===\n";
+
+    Catalog lendingCatalog;
+
+    lendingCatalog.emplace<Book>(
+        "L001", "Lending Demonstration Book",
+        std::vector<std::string>{"Demo Author"}, "ISBN-L001",
+        "Demo Publisher", 2026, Money::of(500));
+    lendingCatalog.addHoldings("L001", 2);
+
+    lendingCatalog.emplace<ElectronicResource>(
+        "L002", "Digital Library", "Demo Publisher", 2026,
+        Money::of(100), "https://example.com");
+    lendingCatalog.addHoldings("L002", 1);
+
+    LendingManager lending(lendingCatalog);
+
+    // Borrow a physical copy.
+    lending.borrow("P001", "L001");
+    std::cout << "P001 borrowed L001.\n";
+    std::cout << "Physical copies borrowed: "
+              << lending.totalBorrowed("L001") << "/"
+              << lendingCatalog.holdings("L001") << "\n";
+
+    // Return the copy.
+    lending.returnItem("P001", "L001");
+    std::cout << "P001 returned L001.\n";
+    std::cout << "Physical copies currently borrowed: "
+              << lending.totalBorrowed("L001") << "\n";
+
+    // Open and close an electronic session.
+    lending.openSession("P002", "L002");
+    std::cout << "P002 opened a session on L002.\n";
+    std::cout << "Electronic seats in use: "
+              << lending.totalSessions("L002") << "/"
+              << lendingCatalog.holdings("L002") << "\n";
+
+    lending.closeSession("P002", "L002");
+    std::cout << "P002 closed the session on L002.\n";
+    std::cout << "Electronic seats currently in use: "
+              << lending.totalSessions("L002") << "\n";
+
     return 0;
 
 }
