@@ -84,6 +84,28 @@ int main() {
     std::cout << "\n=== Details of E001 ===\n" << catalog.get("E001");
     std::cout << "\n=== Details of A001 ===\n" << catalog.get("A001");
     std::cout << "\n=== Details of T001 ===\n" << catalog.get("T001");
+        // Q13: Search the catalog by author, ISBN/ISSN, and publication year.
+    std::cout << "\n\n=== Q13: Catalog Search ===\n";
+
+    std::cout << "\n--- Search by author: Robert C. Martin ---\n";
+    for (const Resource* r : catalog.searchAuthor("Robert C. Martin")) {
+        std::cout << r->summary() << "\n";
+    }
+
+    std::cout << "\n--- Search by ISBN: 978-0132350884 ---\n";
+    for (const Resource* r : catalog.searchIsbnIssn("978-0132350884")) {
+        std::cout << r->summary() << "\n";
+    }
+
+    std::cout << "\n--- Search by ISSN: 0360-0300 ---\n";
+    for (const Resource* r : catalog.searchIsbnIssn("0360-0300")) {
+        std::cout << r->summary() << "\n";
+    }
+
+    std::cout << "\n--- Resources published from 1990 to 2015 ---\n";
+    for (const Resource* r : catalog.searchPublicationYears(1990, 2015)) {
+        std::cout << r->summary() << "\n";
+    }
 
     Budget budget(Money::of(20000));
     budget.setQuota(ResourceCategory::Book, {10, Money::of(8000)});

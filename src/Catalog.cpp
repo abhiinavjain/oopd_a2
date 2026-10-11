@@ -5,6 +5,9 @@
 #include <stdexcept>
 
 #include "bookmgmt/Exceptions.h"
+#include "bookmgmt/Book.h"
+#include "bookmgmt/EBook.h"
+#include "bookmgmt/Journal.h"
 
 namespace bookmgmt {
 
@@ -85,6 +88,55 @@ std::vector<const Resource*> Catalog::searchTitle(const std::string& text) const
     const std::string needle = lower(text);
     return where([&needle](const Resource& r) {
         return lower(r.title()).find(needle) != std::string::npos;
+    });
+}
+
+std::vector<const Resource*> Catalog::searchAuthor(
+    const std::string& author) const {
+    const std::string needle = lower(author);
+
+    return where([&needle](const Resource& r) {
+        if (const auto* book = dynamic_cast<const Book*>(&r)) {
+            for (const auto& name : book->authors()) {
+                if (lower(name).find(needle) != std::string::npos)
+                    return true;
+            }
+        }
+
+        if (const auto* ebook = dynamic_cast<const EBook*>(&r)) {
+            for (const auto& name : ebook->authors()) {
+                if (lower(name).find(needle) != std::string::npos)
+                    return true;
+            }
+        }
+
+        return false;
+    });
+}
+
+std::vector<const Resource*> Catalog::searchIsbnIssn(
+    const std::string& identifier) const {
+    return where([&identifier](const Resource& r) {
+        if (const auto* book = dynamic_cast<const Book*>(&r))
+            return book->isbn() == identifier;
+
+        if (const auto* ebook = dynamic_cast<const EBook*>(&r))
+            return ebook->isbn() == identifier;
+
+        if (const auto* journal = dynamic_cast<const Journal*>(&r))
+            return journal->issn() == identifier;
+
+        return false;
+    });
+}
+
+std::vector<const Resource*> Catalog::searchPublicationYears(
+    int startYear, int endYear) const {
+    if (startYear > endYear)
+        throw std::invalid_argument("start year must not exceed end year");
+
+    return where([startYear, endYear](const Resource& r) {
+        return r.year() >= startYear && r.year() <= endYear;
     });
 }
 

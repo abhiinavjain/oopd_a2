@@ -269,6 +269,24 @@ static void testCatalog() {
                  DuplicateIdError);
 
     CHECK(c.searchTitle("clean").size() == 2);
+        // Q13: Search resources by author (case-insensitive partial match).
+    CHECK(c.searchAuthor("m").size() == 2);
+    CHECK(c.searchAuthor("M").size() == 2);
+    CHECK(c.searchAuthor("unknown").empty());
+
+    // Q13: Search resources by ISBN/ISSN.
+    CHECK(c.searchIsbnIssn("i").size() == 2);
+    CHECK(c.searchIsbnIssn("missing").empty());
+
+    // Q13: Search resources by inclusive publication-year range.
+    CHECK(c.searchPublicationYears(2008, 2017).size() == 2);
+    CHECK(c.searchPublicationYears(2008, 2008).size() == 1);
+    CHECK(c.searchPublicationYears(2018, 2025).empty());
+
+    // Q13: Reject an invalid publication-year range.
+    CHECK_THROWS(
+        c.searchPublicationYears(2020, 2000),
+        std::invalid_argument);
     CHECK(c.byCategory(ResourceCategory::ElectronicResource).size() == 1);
     CHECK(c.where([](const Resource& r) { return r.isDigital(); }).size() == 1);
 
