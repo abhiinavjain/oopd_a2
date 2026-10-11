@@ -42,6 +42,69 @@ static void testMoney() {
     CHECK(Money::of(3) * 4 == Money::of(12));
     CHECK(Money::of(1) < Money::of(2));
     CHECK_THROWS(Money::of(1, 100), std::invalid_argument);
+
+        // Q15: Money carries a currency code; existing calls default to INR.
+    CHECK(Money::of(10).currency() == "INR");
+    CHECK(Money::fromMinor(500).currency() == "INR");
+
+    Money usd = Money::of(10, 50, "USD");
+    CHECK(usd.currency() == "USD");
+    CHECK(usd.toString() == "10.50");
+
+    // Arithmetic with the same currency works normally.
+    CHECK(Money::of(10, 0, "USD") +
+              Money::of(5, 50, "USD") ==
+          Money::of(15, 50, "USD"));
+
+    CHECK(Money::of(10, 0, "USD") -
+              Money::of(5, 0, "USD") ==
+          Money::of(5, 0, "USD"));
+
+    CHECK((Money::of(3, 0, "USD") * 4).currency() == "USD");
+
+    // Comparisons with the same currency work normally.
+    CHECK(Money::of(1, 0, "USD") < Money::of(2, 0, "USD"));
+    CHECK(Money::of(1, 0, "USD") <= Money::of(1, 0, "USD"));
+    CHECK(Money::of(2, 0, "USD") > Money::of(1, 0, "USD"));
+    CHECK(Money::of(2, 0, "USD") >= Money::of(2, 0, "USD"));
+    CHECK(Money::of(1, 0, "USD") != Money::of(2, 0, "USD"));
+
+    // Q15: Mixing currencies must throw std::invalid_argument.
+    CHECK_THROWS(
+        Money::of(10, 0, "INR") + Money::of(5, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(10, 0, "INR") - Money::of(5, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(10, 0, "INR") == Money::of(10, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(10, 0, "INR") != Money::of(10, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(1, 0, "INR") < Money::of(2, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(1, 0, "INR") <= Money::of(2, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(1, 0, "INR") > Money::of(2, 0, "USD"),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Money::of(1, 0, "INR") >= Money::of(2, 0, "USD"),
+        std::invalid_argument);
+
+    // Invalid currency codes must be rejected.
+    CHECK_THROWS(Money::of(10, 0, "US"), std::invalid_argument);
+    CHECK_THROWS(Money::of(10, 0, "usd"), std::invalid_argument);
 }
 
 static void testResourcesAndCost() {
