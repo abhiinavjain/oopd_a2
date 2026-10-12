@@ -289,3 +289,85 @@ I kept a counter so that the test program can print how many checks passed. One 
 I separated the responsibilities of resources, catalogue storage, budgets, purchases, and lending so that each part has a clear job. I used inheritance and virtual functions where they help different resource types work through a common interface.
 
 I also tried to keep the system consistent. The quotation and purchase should calculate the same price, rejected operations should not leave partial changes, cancellation should reverse the effects of the original purchase, and operations should not silently mix different currencies. These are the main reasons behind the design choices described above.
+
+## Prompts I Used While Completing the Assignment
+
+I used AI as a helper while working through the assignment. I worked on the questions one by one, checked the existing code before making changes, and asked for tests and explanations along the way. The prompts below are organised versions of the instructions for each part of the work, not a word-for-word export of every earlier chat message.
+
+### Main prompt used before starting
+
+> I am working on OOPD Assignment 2 for the C++17 BookManagement project. First, read the assignment PDF and inspect the existing project structure and code. Treat the assignment PDF as the main source for the requirements. Do not guess how the existing code works. Explain the current design and identify the right places to make changes before editing anything.
+>
+> I want to solve the assignment one question at a time, from Q1 to Q16. For every question, explain the design choice in simple English, implement the change in the existing style, add tests for normal cases and edge cases, update the demo if needed, and run the build and tests. Preserve existing behaviour unless the assignment asks for a change. Keep the code compatible with C++17 and warning-free with `-Wall -Wextra`. Do not remove or rewrite unrelated code. After each step, explain what changed and why.
+
+### Q1 — Journal
+
+> Implement Q1 from the assignment PDF in the existing BookManagement project. Add a `Journal` resource with the journal-specific fields and behaviour required by the assignment. Follow the existing `Resource` design and inspect the extension points before choosing the implementation. Validate the subscription duration, implement the correct cost calculation, and make sure the journal has the correct category and printed details. Add tests for normal use, multiple copies, invalid duration, category, and output. Update the demo if useful, then build and run all tests. Explain the changes in simple English.
+
+### Q2 — EBook
+
+> Implement Q2 from the assignment PDF. Add `EBook` using the existing resource hierarchy and avoid unnecessary duplication between `Book` and `EBook`. First inspect which fields and behaviours can safely be reused and which should stay different. Add the required e-book details, category, pricing behaviour, and output. Keep the existing public API working unless the assignment requires a change. Add tests for the new behaviour and for compatibility with the existing tests. Build and run the full test suite, then explain why this design makes sense.
+
+### Q3 — AudioBook and Thesis
+
+> Implement Q3 from the assignment PDF by adding `AudioBook` and `Thesis`. Inspect the existing classes and the exact requirements before deciding their base classes. Keep type-specific fields in the relevant classes instead of adding unrelated fields to the common base class. Implement the required pricing, category, and printed details. Add tests for their fields and behaviour, including edge cases, and update the demo. Build and run all tests. Explain the inheritance choices and why you made them.
+
+### Q4 — Hardcover price increase
+
+> Implement Q4 according to the assignment PDF: a hardcover book costs 20% more. Find the existing pricing path and apply the increase in one appropriate place so that quotation and purchase use the same calculation. Make sure the increase applies only to hardcover books and does not affect other resource types. Add tests comparing regular and hardcover prices, including multiple copies. Run the full test suite and explain the change.
+
+### Q5 — Bulk discounts
+
+> Implement Q5 from the assignment PDF. Add the specified bulk-discount rules for print resources and electronic resources. Pay close attention to the quantity thresholds and to how electronic seats beyond the stated threshold are priced. Keep price calculation consistent between quotes and purchases. Add boundary tests just below, at, and above each threshold, along with tests for multiple quantities and any applicable fees. Build and run all tests, then explain the calculations with a small example.
+
+### Q6 — Configurable tax rates
+
+> Implement Q6 from the assignment PDF. Add configurable tax rates for the required resource groups and report pre-tax cost, tax, and post-tax cost separately. Inspect how budgets and quotas are currently checked, then ensure that the required checks use the post-tax amount. Validate tax-rate inputs. Add tests for the tax calculations, invalid rates, and cases where an order fits before tax but exceeds a budget or quota after tax. Make sure a rejected purchase does not partially change the system. Run all tests and explain the result.
+
+### Q7 — Maximum number of distinct titles
+
+> Implement Q7 from the assignment PDF. Add the maximum number of distinct titles allowed per category. Treat a distinct title differently from the number of copies: buying more copies of a title already counted should not count as a new title. Check the existing purchase and holdings logic before deciding how to track titles. Consider repeated purchases and cancellations so that a title is counted correctly. Add tests for an existing title, a new title, reaching the limit, exceeding it, and cancellation. Run the full test suite and explain the design.
+
+### Q8 — Purchase cancellation
+
+> Implement Q8 from the assignment PDF. Add cancellation so that it reverses the effects of the original purchase, including the applicable refund, quota usage, holdings, and title counts. Keep the original purchase record and add a separate cancellation record instead of deleting history. Prevent an invalid purchase or the same purchase from being cancelled more than once. Add tests for successful cancellation, each restored value, preserved history, and invalid or repeated cancellation. Check that rejected cancellation attempts do not change the state. Build and run all tests, then explain the behaviour.
+
+### Q9 — Department budgets and quotas
+
+> Implement Q9 from the assignment PDF. Support separate budgets and quotas for departments. Inspect the current budget and acquisition design and reuse its existing rules where possible instead of duplicating them. Make sure each purchase is charged to the correct department and that one department's spending does not change another department's balance. Add tests for independent budgets, quotas, department-specific purchases, and invalid department identifiers. Run all tests and explain how the responsibilities are separated.
+
+### Q10 — Year-end budget rollover
+
+> Implement Q10 from the assignment PDF. Add the configurable rollover percentage for unspent budget. Use the actual unspent amount when calculating the carry-forward, validate the percentage according to the assignment's rules, and keep previous-year information available. Add tests for no spending, partial spending, zero rollover, the permitted percentage boundaries, and the next year's allocation. Run the full test suite and explain the formula with an example.
+
+### Q11 — All-or-nothing batch purchases
+
+> Implement Q11 from the assignment PDF. Add an all-or-nothing mode for batch processing: either every request in the batch is committed or none of them is. Inspect the existing `processBatch` logic and choose a safe approach, such as validating the complete batch before committing it or using reliable rollback. Check combined effects as well as each request individually, including budget, tax, quotas, distinct-title limits, and missing resources. A failed batch must not leave partial changes in spending, holdings, quotas, title counts, or committed purchase history. Add tests for a successful batch and batches that fail for different reasons. Run all tests and explain how consistency is maintained.
+
+### Q12 — Vendors and cheapest offer
+
+> Implement Q12 from the assignment PDF. Support multiple vendor offers for a resource and select the cheapest eligible offer according to the assignment requirements. Keep vendor offers separate from the resource's catalogue identity. Make sure the quote and purchase use a consistent vendor-selection and pricing rule, and record the selected vendor in the purchase information or history. Add tests with multiple vendors, different prices, multiple copies, and the recorded vendor. Include any tie-handling required by the specification. Build and run all tests, then explain the design.
+
+### Q13 — Catalogue searches
+
+> Implement Q13 from the assignment PDF. Add catalogue searches for author, ISBN/ISSN, and a publication-year range, following the exact requirements for the resource types and fields. Reuse the existing catalogue structure and return references to the stored resources rather than unnecessary copies. Handle boundary years and searches with no results. Add tests for successful matches, no matches, year-range boundaries, and different resource types. Build and run all tests and explain how the search methods work.
+
+### Q14 — Lending
+
+> Implement Q14 from the assignment PDF by adding a `LendingManager` for print-resource loans and electronic-resource sessions. Inspect the catalogue and resource interfaces before implementing it. For print resources, check available copies and handle borrowing and returning. For electronic resources, enforce the licensed-seat limit and manage active sessions. Reject invalid operations, such as borrowing when no copy is available, returning something that was not borrowed, exceeding the seat limit, or closing a session that does not exist. Add tests for normal use, limits, and invalid operations. Register the source and tests in CMake, update the demo, build, and run `ctest --test-dir build --output-on-failure`. Explain why lending is separate from the catalogue.
+
+### Q15 — Currency-aware Money
+
+> Implement Q15 from the assignment PDF by extending `Money` to support a currency code. Preserve the existing API and behaviour wherever the assignment allows it. Store amounts in minor units, validate the currency code according to the requirements, and make arithmetic and comparisons between different currencies throw `std::invalid_argument` rather than silently mixing them. Keep the existing `toString()` output compatible unless the assignment explicitly requires a change. Add tests for the default currency, explicit currencies, invalid codes, same-currency arithmetic and comparisons, mixed-currency operations, and old API compatibility. Build and run the full test suite and explain the reasoning.
+
+### Q16 — Replace custom test macros with `assert`
+
+> Implement Q16 from the assignment PDF. Replace the custom `CHECK` and `CHECK_THROWS` macros with standard C++ `assert` checks while keeping the tests' meanings the same. For exception tests, make sure the expected exception type is checked; catching a different exception must not count as success. Keep a useful total check count if possible. Inspect the build configuration because assertions are disabled when `NDEBUG` is defined. Run the test executable and the complete CTest suite, and explain the changes and any limitation of using `assert`.
+
+### Final review prompt
+
+> Review the completed Q1–Q16 implementation against the assignment PDF. Do not assume a requirement is complete just because the code compiles. Check the public behaviour, validation, pricing calculations, budget and quota updates, cancellation, batch atomicity, vendor selection, search results, lending limits, currency handling, and tests. Check that the demo includes examples of the new features, CMake includes the required source files, and the project builds under C++17 with `-Wall -Wextra`. Run the available tests and report any failures honestly. Do not make unrelated changes. Finally, help me write `ANSWERS.md` in first person and simple English, explaining what I did and why I chose each design.
+
+### How I used these prompts
+
+I used the prompts as a guide to work through the assignment in small steps. For each question, the important parts were to read the requirement, understand the existing code, make a focused change, add tests, run the build, and explain the reason for the design. I still needed to check the implementation and test results rather than assuming that generated code was correct.
